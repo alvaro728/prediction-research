@@ -94,6 +94,8 @@ cd notebooks && jupyter execute --inplace H1_trades_pretest.ipynb H2_H3_calibrat
 
 ## Dashboard
 
+Plain-English guide to every panel: `docs/dashboard-guide.md`.
+
 `dashboard/` is a static React snapshot of the month-one numbers: gates, hypotheses, H1 final-minute results and recorder, H2/H3 calibration, the H4/H5 scanner, fees and paper status. It reads `dashboard/client/src/data/snapshot.json`, which `export_data.py` builds from the files in `data/` and `research/`. It is a snapshot rather than a live feed because Kalshi's API rejects browser requests from other sites.
 
 Refresh after new pulls or recorder runs:
