@@ -1,0 +1,10 @@
+requests>=2.31
+pandas>=2.1
+numpy>=1.26
+matplotlib>=3.8
+websockets>=12
+cryptography>=42
+pytest>=8
+nbformat>=5.9
+nbclient>=0.10
+ipykernel>=6.29

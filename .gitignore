@@ -1,0 +1,24 @@
+# keys and secrets: never commit
+*.pem
+*.key
+.env
+secrets/
+
+# data: only data/samples and small derived files are committed
+data/*
+!data/samples/
+!data/samples/h1/
+!data/h2/
+!data/snapshots/
+data/snapshots/*
+!data/snapshots/2026-12-03/
+!data/flags/
+
+# papers: notes only, no PDFs
+papers/*.pdf
+
+__pycache__/
+.pytest_cache/
+.ipynb_checkpoints/
+*.pyc
+.venv/

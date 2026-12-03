@@ -1,0 +1,23 @@
+name: daily-scan
+# One full scanner pass per day on public data (no keys). The snapshot and any
+# flags are uploaded as a build artifact, not committed.
+on:
+  schedule:
+    - cron: "30 14 * * *"
+  workflow_dispatch:
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - run: python -m scanner.scan snapshot --out scan_out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: scan-${{ github.run_id }}
+          path: scan_out
+          retention-days: 30
