@@ -92,6 +92,17 @@ python3 -m prlib.pull trades --markets data/h2/markets.csv.gz --max-trades 2000 
 cd notebooks && jupyter execute --inplace H1_trades_pretest.ipynb H2_H3_calibration.ipynb H1_recorder_analysis.ipynb
 ```
 
+## Dashboard
+
+`dashboard/` is a static React snapshot of the month-one numbers: gates, hypotheses, H1 final-minute results and recorder, H2/H3 calibration, the H4/H5 scanner, fees and paper status. It reads `dashboard/client/src/data/snapshot.json`, which `export_data.py` builds from the files in `data/` and `research/`. It is a snapshot rather than a live feed because Kalshi's API rejects browser requests from other sites.
+
+Refresh after new pulls or recorder runs:
+
+```bash
+python3 dashboard/export_data.py
+cd dashboard && npm ci && npm run build   # output in dashboard/dist/public
+```
+
 ## Where things stand
 
 See `research/hypotheses.csv` for the live status of every hypothesis, and `mechanics/README.md` for the fee findings. First results are in the executed notebooks; all are smoke-test sizes, not the samples the kill rules need.
