@@ -224,7 +224,11 @@ function useVerdicts() {
   }, []);
 }
 
-const daysTo = (iso: string) => Math.ceil((new Date(iso + "T00:00:00Z").getTime() - Date.now()) / 86400000);
+const daysTo = (iso: string) => {
+  const n = new Date();
+  const today = new Date(n.getFullYear(), n.getMonth(), n.getDate()).getTime();
+  return Math.round((new Date(iso + "T00:00:00").getTime() - today) / 86400000);
+};
 
 // ------------------------------------------------------------------ overview
 function Overview() {

@@ -112,7 +112,7 @@ See `research/hypotheses.csv` for the live status of every hypothesis, and `mech
 First numbers (3 December 2026, all calculated here from Kalshi's public API):
 
 - **Fees.** The 15-minute crypto series carry `fee_type: quadratic`, multiplier 1: standard taker fee, no maker fee. The plan's 95/97/98c table reproduces exactly with whole-cent rounding.
-- **H1 pre-test.** Over 472 BTC windows (28 Nov to 3 Dec), takers who bought the leading side at 90c+ in the final minute lost 0.59c per contract after fees (95% CI -1.66 to +0.33). Buys in the last 10 seconds made +0.71c, but only 37 windows had them.
+- **H1 pre-test.** Over 472 BTC windows (28 Nov to 3 Dec), takers who bought the leading side at 90c+ in the final minute lost 0.59c per contract after fees (95% CI -1.74 to +0.35). Buys in the last 10 seconds made +0.71c, but only 37 windows had them.
 - **H2.** On a 1,245-market smoke sample, YES contracts under 10c traded at 3.26c and settled YES 1.29% of the time: a 1.97c gap against 0.22c of NO-side fee plus about 2c of half-spread. Inside costs on this sample.
 - **H3.** Makers on the NO side of YES longshots earned +2.05c per contract before adverse selection.
 - **H4/H5.** The first full pass (166,345 markets) found two riskless flags, both worth $0 at top of book.

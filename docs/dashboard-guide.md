@@ -59,10 +59,10 @@ The project at a glance.
 
 **Top row of boxes**
 
-- **Gate 1, 20 Dec (17 days)**: The first checkpoint. By then the groundwork must be finished: mechanics note, market survey, data inventory, literature notes, hypothesis list and the recorder running.
-- **Gate 2, 3 Jan (31 days)**: The deadline to test H1 to H5 against their kill rules and keep or drop each one.
+- **Gate 1, 20 Dec (days left)**: The first checkpoint. By then the groundwork must be finished: mechanics note, market survey, data inventory, literature notes, hypothesis list and the recorder running.
+- **Gate 2, 3 Jan (days left)**: The deadline to test H1 to H5 against their kill rules and keep or drop each one.
 - **H1 recorder windows (13 of 500)**: The live recorder has captured 13 crypto windows. The kill rule needs 500.
-- **Hypotheses written (8 of 15)**: The plan calls for 15 ideas. Eight are written, seven slots are empty.
+- **Hypotheses written (10 of 15)**: The plan calls for 15 ideas. Ten are written, five slots are empty. H9 (quoting both sides around our own price) and H10 (weather markets against public forecasts) came from the InGenius Polymarket video.
 - **Market survey rows (0 of 40)**: A hand-filled table describing 40 market types (20 each for Alvaro and Hugo). Not started.
 
 **Month-one hypotheses**: One card per idea (H1 to H5). Each card shows the headline number, a status chip and a short note. They are explained in the tabs below.
@@ -75,13 +75,13 @@ The project at a glance.
 | 2 | Mechanics note (fees, rounding, settlement) | Alvaro | Done |
 | 3 | Market survey | Both | Not started, 0 of 40 |
 | 4 | Data inventory | Alvaro | Done |
-| 5 | Literature notes | Both | 10 notes started, 0 checked against the actual papers |
-| 6 | Hypothesis database | Both | 8 of 15 written |
+| 5 | Literature notes | Both | 11 notes started, 0 checked against the actual papers |
+| 6 | Hypothesis database | Both | 10 of 15 written |
 | 7 | Scanner and recorder | Hugo | Built; recorder needs a computer that stays on |
 
-**Hypothesis database**: The full list of ideas with the kill rule under each. Click "Show 7 open slots" to see the empty rows (H9 to H15).
+**Hypothesis database**: The full list of ideas with the kill rule under each. Click "Show 5 open slots" to see the empty rows (H11 to H15).
 
-**What to take from this tab**: The research tools are built and producing results. The gaps before Gate 1 are written research work: the survey, checking the papers and seven more hypotheses. The recorder also needs to run much longer.
+**What to take from this tab**: The research tools are built and producing results. The gaps before Gate 1 are written research work: the survey, checking the papers and five more hypotheses. The recorder also needs to run much longer.
 
 ## Tab 2: H1 Final minute
 
@@ -93,14 +93,14 @@ The project at a glance.
 
 - **472 BTC windows**: Bitcoin 15-minute markets that closed between 28 November and 3 December.
 - **1.6M final-minute trades** (362 million contracts): All trades in those windows.
-- **−0.59¢ per contract**: Average result of buying the 90¢-plus side in the final minute, after fees. The range is −1.67¢ to +0.33¢, so it is slightly negative or roughly zero.
+- **−0.59¢ per contract**: Average result of buying the 90¢-plus side in the final minute, after fees. The range is −1.74¢ to +0.35¢, so it is slightly negative or roughly zero.
 - **11 windows with a losing favourite**: Out of 287 windows where someone bought at 90¢ or more, the "sure thing" lost 11 times.
 
 **Chart: Taker P&L by price paid**: Each bar is a price range. Bars below zero lost money. The thin vertical lines are the confidence ranges. All the 90¢ to 99¢ ranges are negative or flat. Only the 99 to 99.5¢ range is slightly positive (+0.43¢), and its range touches zero.
 
 **Chart: Taker P&L by day**: The first four days were positive. 2 and 3 December were both about −2¢, driven by 5 and 3 losing windows. This shows how a few reversals decide everything.
 
-**Table: Final-minute taker buys at 90¢+**: The same numbers in detail. The first six rows split by price and the last three by time left. The one bright spot is **last 10 seconds: +0.71¢, no losses**, with a range of +0.34¢ to +1.19¢ that stays above zero. But it is only 37 windows, which is far too few to rely on.
+**Table: Final-minute taker buys at 90¢+**: The same numbers in detail. The first six rows split by price and the last three by time left. The one bright spot is **last 10 seconds: +0.71¢, no losses**, with a range of +0.34¢ to +1.21¢ that stays above zero. But it is only 37 windows, which is far too few to rely on.
 
 Note: these are trades other people made at prices they chose. They show what happened, not how much we could have bought.
 
@@ -139,7 +139,7 @@ Cheap contracts sit below the line. Under 10¢, contracts traded at 3.26¢ on av
 
 **Panel: H2 kill check**
 
-- **Mispricing (blue bar)**: 1.97¢, with a range of 0.86¢ to 2.78¢.
+- **Mispricing (blue bar)**: 1.97¢, with a range of 0.77¢ to 2.82¢.
 - **Cost to trade it (red + amber bar)**: 2.22¢. That is the fee on the NO side (0.22¢) plus the typical half-spread (2.00¢).
 - The mispricing bar is shorter than the cost bar, so the bias exists but you can't profit from it by taking. **Status: inside costs (failing).**
 
@@ -151,14 +151,14 @@ Cheap contracts sit below the line. Under 10¢, contracts traded at 3.26¢ on av
 
 **Chart: H3, maker P&L by taker price**: H3 flips the question around. If takers overpay for longshots, the person on the other side (the maker) should profit. Each bar shows maker profit per contract by price range. Makers gained in the cheap ranges. The tall bar at 50 to 60¢ is driven by a few big markets, so don't read much into it.
 
-**Table: Maker on NO vs YES longshots**: Maker profit by category. Most categories are positive. Sports, the biggest, ranges from −0.1¢ to +3.2¢, so it is not yet clearly positive.
+**Table: Maker on NO vs YES longshots**: Maker profit by category. Most categories are positive. Sports, the biggest, ranges from +0.1¢ to +3.2¢, so it is only just above zero.
 
 **Verdict**
 
 - **H2**: Failing on this sample. The bias is real but too small to take.
-- **H3**: Promising (+2.05¢ per contract, range +0.81¢ to +3.05¢). But this assumes every resting order fills. In reality, orders may fill mostly just before the price moves against you (adverse selection), and some won't fill at all. The next step is a simulation that only counts a fill when the price actually trades through our order.
+- **H3**: Promising (+2.05¢ per contract, range +0.82¢ to +2.98¢). But this assumes every resting order fills. In reality, orders may fill mostly just before the price moves against you (adverse selection), and some won't fill at all. The next step is a simulation that only counts a fill when the price actually trades through our order.
 
-Note: the CSV hypothesis file quotes slightly different ranges (H2: 0.64 to 2.82; H3: 0.77 to 2.77). The ranges are computed by random resampling, so each run differs a little. The dashboard figures are from its own run. Neither version changes the conclusion.
+The ranges come from resampling the data 2,000 times with a fixed random seed, so the dashboard, the notebooks and the hypothesis file all show the same figures.
 
 ## Tab 4: H4·H5 Scanner
 
@@ -194,7 +194,7 @@ Note: the CSV hypothesis file quotes slightly different ranges (H2: 0.64 to 2.82
 - Economic data markets (CPI, Fed, payrolls, unemployment, GDP) and major sports also charge makers. That matters for H3 and H7.
 - "Combo" markets (KXMVE) charge double and are excluded from the research.
 
-**Table: Literature notes**: The 10 research papers the plan relies on. Each has a summary note, but all are marked "Seeded": the notes were drafted from the plan and nobody has yet checked them against the actual paper. Checking them is a Gate 1 task.
+**Table: Literature notes**: The 11 research papers the plan relies on. Each has a summary note, but all are marked "Seeded": the notes were drafted from the plan and nobody has yet checked them against the actual paper. Checking them is a Gate 1 task.
 
 ## How to use the data
 
@@ -215,7 +215,8 @@ Ask four questions every time:
 | H2 | Re-run on the full 2025 to 2026 history instead of 7 days. If it still fails, drop it as a taking strategy. | Alvaro |
 | H3 | Build the resting-order simulation and check whether fills cluster before bad moves. This is the most promising lead. | Alvaro |
 | H4, H5 | Run the scanner in watch mode for one week and count flags that meet the $50 and 10-second bar. | Hugo |
-| Gate 1 | Fill the 40-row market survey, check the 10 paper notes against the papers and write H9 to H15. | Both |
+| H9, H10 | New ideas, waiting. H9 extends H3 to both sides; H10 needs a weather-forecast data source. | Unassigned |
+| Gate 1 | Fill the 40-row market survey, check the 11 paper notes against the papers and write H11 to H15. | Both |
 
 ### Ground rules
 

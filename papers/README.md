@@ -16,6 +16,7 @@ The notes are seeded from the research plan's evidence table. Every figure is as
 | [gebele-mutzel-matthes-arxiv-2608.00666](gebele-mutzel-matthes-arxiv-2608.00666.md) | [Gebele, Mutzel & Matthes, arXiv 2608.00666](https://arxiv.org/abs/2608.00666) | H4, H5 |
 | [dai-jia-yu-settlement-manipulation](dai-jia-yu-settlement-manipulation.md) | [Dai, Jia & Yu, Settlement Manipulation in Prediction Markets](https://pages.stern.nyu.edu/~jhasbrou/SternMicroMtg/SternMicroMtg2026/Program%20Papers%20SMC%202026/70%20settlement%20in%20pred%20mkts.pdf) | H1 |
 | [gebele-matthes-arxiv-2601.01706](gebele-matthes-arxiv-2601.01706.md) | [Gebele & Matthes, arXiv 2601.01706](https://arxiv.org/abs/2601.01706) | H6 |
+| [gomez-cram-guo-jensen-kung-ssrn-6617059](gomez-cram-guo-jensen-kung-ssrn-6617059.md) | [Gomez Cram, Guo, Jensen & Kung, SSRN 6617059](https://papers.ssrn.com/sol3/papers.cfm?abstract_id=6617059) | H2, H4, H5, H10 |
 
 ## Competitors and open-source bots
 

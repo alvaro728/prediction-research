@@ -27,7 +27,9 @@ OUT = ROOT / "dashboard/client/src/data/snapshot.json"
 rng = np.random.default_rng(7)
 
 
-def cluster_ci(df, value, weight, cluster, n=500):
+def cluster_ci(df, value, weight, cluster, n=2000):
+    n = 2000  # same draws everywhere
+    rng = np.random.default_rng(7)  # fresh per call so figures match the notebooks
     g = df.groupby(cluster).apply(lambda x: pd.Series({"v": (x[value] * x[weight]).sum(), "w": x[weight].sum()}),
                                   include_groups=False)
     v, w = g.v.to_numpy(), g.w.to_numpy()
