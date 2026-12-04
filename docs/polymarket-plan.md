@@ -1,6 +1,6 @@
 # Polymarket data plan
 
-Status: proposed, not started. Written 4 December 2026 after Hugo's note that "Polymarket we should def get all" and that most research papers use the on-chain corpus.
+Status: Phase 1 started 4 December 2026. H2 and H3 cross-checks done on Jan-Feb 2026 trades (`research/polymarket_h2_h3.md`); H1 on crypto fills and the user_features "who wins" profile are next. Written 4 December 2026 after Hugo's note that "Polymarket we should def get all" and that most research papers use the on-chain corpus.
 
 ## Why Polymarket
 

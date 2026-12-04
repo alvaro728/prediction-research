@@ -13,6 +13,9 @@ data/*
 data/snapshots/*
 !data/snapshots/2026-12-03/
 !data/flags/
+!data/polymarket/
+data/polymarket/*
+!data/polymarket/derived/
 
 # papers: notes only, no PDFs
 papers/*.pdf
