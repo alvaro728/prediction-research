@@ -107,7 +107,7 @@ cd dashboard && npm ci && npm run build   # output in dashboard/dist/public
 
 ## Where things stand
 
-See `research/hypotheses.csv` for the live status of every hypothesis, and `mechanics/README.md` for the fee findings. First results are in the executed notebooks; all are smoke-test sizes, not the samples the kill rules need.
+Start with `docs/project-status.md` for the handoff summary and open items, and `docs/polymarket-plan.md` for the next data work. See `research/hypotheses.csv` for the live status of every hypothesis, and `mechanics/README.md` for the fee findings. First results are in the executed notebooks; all are smoke-test sizes, not the samples the kill rules need.
 
 First numbers (3 December 2026, all calculated here from Kalshi's public API):
 
