@@ -1,0 +1,108 @@
+{
+ "events_dropped_non_monotone_results": 4,
+ "definition": "Strike ladders ('above $K' markets in one event). Violation: Yes ask(lower K) + No ask(next higher K) < $1 within the same minute, using lowest traded taker prices as ask proxies.",
+ "events": 2981,
+ "markets": 29049,
+ "pairs_checked_event_minutes": 196745,
+ "violations_any": 729,
+ "violations_1c_plus": 322,
+ "violations_with_a_leg_at_0.2c_or_less": 1,
+ "episodes_1c_plus": 307,
+ "violations_1c_and_50usd_per_week": 0.23728813559322035,
+ "profit_usd_sum_at_traded_depth": 637.4026018884658,
+ "price_inversions_share": 0.0013083098187056394,
+ "by_category": [
+  {
+   "category": "Finance",
+   "len": 201,
+   "profit": 517.7248916042589
+  },
+  {
+   "category": "Crypto",
+   "len": 100,
+   "profit": 88.67949078267151
+  },
+  {
+   "category": "Sports",
+   "len": 9,
+   "profit": 13.751071161535332
+  },
+  {
+   "category": "Tech",
+   "len": 5,
+   "profit": 7.041148339999994
+  },
+  {
+   "category": "Culture",
+   "len": 5,
+   "profit": 5.585999999999999
+  },
+  {
+   "category": "Politics",
+   "len": 2,
+   "profit": 4.620000000000002
+  }
+ ],
+ "top": [
+  {
+   "event_id": "192439",
+   "minute": "2026-01-30 21:00:00.000000000+00:00",
+   "k": 460.0,
+   "yes_ask": 0.018000000000000016,
+   "no_next": 0.051000000000000045,
+   "edge": 0.9309999999999999,
+   "depth": 160.0,
+   "profit": 148.95999999999998
+  },
+  {
+   "event_id": "168993",
+   "minute": "2026-01-17 15:55:00.000000000+00:00",
+   "k": 8.0,
+   "yes_ask": 0.30000000000000004,
+   "no_next": 0.040000000000000036,
+   "edge": 0.6599999999999999,
+   "depth": 100.0,
+   "profit": 65.99999999999999
+  },
+  {
+   "event_id": "154133",
+   "minute": "2026-01-13 09:51:00.000000000+00:00",
+   "k": 620.0,
+   "yes_ask": 0.19999999999999996,
+   "no_next": 0.4,
+   "edge": 0.4,
+   "depth": 55.0,
+   "profit": 22.0
+  },
+  {
+   "event_id": "193963",
+   "minute": "2026-02-25 14:09:00.000000000+00:00",
+   "k": 680.0,
+   "yes_ask": 0.05599998560893823,
+   "no_next": 0.6589999977184253,
+   "edge": 0.2850000166726364,
+   "depth": 63.92857,
+   "profit": 18.219643515857804
+  },
+  {
+   "event_id": "193371",
+   "minute": "2026-02-02 14:31:00.000000000+00:00",
+   "k": 340.0,
+   "yes_ask": 0.07999999999999996,
+   "no_next": 0.838,
+   "edge": 0.08200000000000007,
+   "depth": 200.0,
+   "profit": 16.400000000000013
+  }
+ ],
+ "sample_questions": [
+  "Ethereum above 2,085 on March 20, 9PM ET?",
+  "Will the price of XRP be above $3.03 on September 23 at 8AM ET?",
+  "Will Microsoft (MSFT) finish week of January 19 above $520?",
+  "Will Tesla (TSLA) close above $380 on March 10?",
+  "Will Google (GOOGL) close above $310 on February 19?",
+  "Ethereum above 2,050 on March 29, 12AM ET?",
+  "Ethereum above 2,130 on March 22, 12AM ET?",
+  "Will the price of XRP be above $2.40 on November 2?"
+ ]
+}

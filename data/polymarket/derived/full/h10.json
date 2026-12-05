@@ -1,0 +1,129 @@
+{
+ "definition": "Day-ahead Open-Meteo forecast (previous_day1, best-match model) of the station daily max; Normal error with bias and sigma fitted on January winning buckets, tested on February against the market VWAP in the 3 hours before local midnight. Brier difference < 0 means the model beats the market. Trades pay half-spread 1c; weather markets were fee-free.",
+ "stations_source": "https://pollywetter.com/stations",
+ "fit": {
+  "sigma_by_unit": [
+   {
+    "unit": "F",
+    "sigma": 3.1099639823076686,
+    "bias_u": 0.8465277777777778
+   },
+   {
+    "unit": "C",
+    "sigma": 1.5070217352412374,
+    "bias_u": 0.4354166666666667
+   }
+  ],
+  "jan_city_days": 288,
+  "forecast_error_mae_by_unit": [
+   {
+    "unit": "C",
+    "mae": 1.343567251461988,
+    "n": 342
+   },
+   {
+    "unit": "F",
+    "mae": 2.894888178913738,
+    "n": 313
+   }
+  ]
+ },
+ "test_city_days": 362,
+ "test_bucket_markets": 2770,
+ "brier_diff_x100_per_bucket_model_minus_market": {
+  "clusters": 362,
+  "contracts": 2770.0,
+  "mean_c": 2.2857237778089354,
+  "ci_c": [
+   1.8750741170972263,
+   2.6997426271661644
+  ]
+ },
+ "brier_model": 0.0989564198117095,
+ "brier_market": 0.07609918203362015,
+ "market_price_sum_per_cityday_median": 1.0117193274685934,
+ "trade_edge_over_3c": {
+  "clusters": 341,
+  "contracts": 1543.0,
+  "mean_c": -1.5673685219243614,
+  "ci_c": [
+   -3.139669017603406,
+   -0.012383580531299381
+  ],
+  "trades": 1543,
+  "yes_trades": 827,
+  "no_trades": 716,
+  "by_city": {
+   "Paris": 13.44,
+   "Dallas": -4.76,
+   "New York City": 0.1,
+   "London": -1.2,
+   "Wellington": -0.29,
+   "Atlanta": -3.69,
+   "Seattle": -3.05,
+   "Chicago": -1.14,
+   "Buenos Aires": -1.22,
+   "Ankara": -3.72,
+   "Seoul": -4.18,
+   "Miami": -4.4,
+   "Sao Paulo": 2.06,
+   "Toronto": 0.13
+  }
+ },
+ "trade_edge_over_5c": {
+  "clusters": 334,
+  "contracts": 1310.0,
+  "mean_c": -1.436785611821694,
+  "ci_c": [
+   -3.1683200746262137,
+   0.24057749170013393
+  ],
+  "trades": 1310,
+  "yes_trades": 688,
+  "no_trades": 622,
+  "by_city": {
+   "Buenos Aires": -0.34,
+   "Seoul": -3.7,
+   "Miami": -4.83,
+   "Wellington": -2.22,
+   "New York City": 0.66,
+   "Atlanta": -5.17,
+   "Toronto": 0.71,
+   "London": -1.35,
+   "Chicago": -1.92,
+   "Sao Paulo": 2.9,
+   "Ankara": -1.35,
+   "Paris": 13.62,
+   "Seattle": -2.85,
+   "Dallas": -4.84
+  }
+ },
+ "trade_edge_over_10c": {
+  "clusters": 317,
+  "contracts": 905.0,
+  "mean_c": -1.4151486932110335,
+  "ci_c": [
+   -3.678826662862527,
+   0.9159341562485173
+  ],
+  "trades": 905,
+  "yes_trades": 433,
+  "no_trades": 472,
+  "by_city": {
+   "Buenos Aires": 1.9,
+   "Wellington": -4.01,
+   "London": -2.78,
+   "Paris": 17.27,
+   "Dallas": 3.69,
+   "Ankara": -3.09,
+   "Seoul": -4.2,
+   "Chicago": -5.41,
+   "Miami": -2.78,
+   "New York City": 1.05,
+   "Sao Paulo": 9.78,
+   "Seattle": -4.96,
+   "Atlanta": -4.69,
+   "Toronto": -2.53
+  }
+ }
+}

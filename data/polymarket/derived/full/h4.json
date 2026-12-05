@@ -1,0 +1,233 @@
+{
+ "definition": "Mutually exclusive sets identified ex post: 3+ Yes/No markets in an event, all settled, exactly one Yes. Ask proxy = lowest price a taker paid for that side within the minute (not an executable quote).",
+ "events": 19414,
+ "events_weather": 2201,
+ "yes": {
+  "target": "1",
+  "event_minutes_all_legs_traded": 52819,
+  "events_with_any_full_minute": 2548,
+  "violations": 20137,
+  "violations_1c_plus": 11848,
+  "episodes_1c_plus": 8558,
+  "violations_1c_and_50usd_per_week": 0.9491525423728814,
+  "profit_usd_sum_at_traded_depth": 11416.303279717149,
+  "median_sum": 1.0099997557233422,
+  "by_category": [
+   {
+    "cat": "Sports",
+    "len": 7753,
+    "profit": 9007.73398658308
+   },
+   {
+    "cat": "Weather",
+    "len": 1523,
+    "profit": 863.2299852848388
+   },
+   {
+    "cat": "Culture",
+    "len": 1016,
+    "profit": 691.6193595218969
+   },
+   {
+    "cat": "Politics",
+    "len": 982,
+    "profit": 417.4183047762128
+   },
+   {
+    "cat": "Finance",
+    "len": 355,
+    "profit": 240.4631706252981
+   },
+   {
+    "cat": "Crypto",
+    "len": 143,
+    "profit": 111.08659188745693
+   },
+   {
+    "cat": "Tech",
+    "len": 76,
+    "profit": 84.75188103837006
+   }
+  ],
+  "weather_only": {
+   "event_minutes": 1510,
+   "violations_1c_plus": 1356
+  },
+  "top": [
+   {
+    "event_id": "104324",
+    "minute": "2026-01-10 18:07:00.000000000+00:00",
+    "k": 3,
+    "n": 3,
+    "s": 0.792,
+    "depth": 1200.0,
+    "weather": false,
+    "cat": "Sports",
+    "edge": 0.20799999999999996,
+    "profit": 249.59999999999997
+   },
+   {
+    "event_id": "114630",
+    "minute": "2026-01-03 14:00:00.000000000+00:00",
+    "k": 3,
+    "n": 3,
+    "s": 0.8780000000000001,
+    "depth": 850.0,
+    "weather": false,
+    "cat": "Sports",
+    "edge": 0.12199999999999989,
+    "profit": 103.6999999999999
+   },
+   {
+    "event_id": "196350",
+    "minute": "2026-02-15 12:30:00.000000000+00:00",
+    "k": 3,
+    "n": 3,
+    "s": 0.99,
+    "depth": 10067.64,
+    "weather": false,
+    "cat": "Sports",
+    "edge": 0.010000000000000009,
+    "profit": 100.67640000000009
+   },
+   {
+    "event_id": "194788",
+    "minute": "2026-02-14 21:23:00.000000000+00:00",
+    "k": 3,
+    "n": 3,
+    "s": 0.5599999999999999,
+    "depth": 200.0,
+    "weather": false,
+    "cat": "Sports",
+    "edge": 0.44000000000000006,
+    "profit": 88.00000000000001
+   },
+   {
+    "event_id": "116550",
+    "minute": "2026-01-04 17:07:00.000000000+00:00",
+    "k": 3,
+    "n": 3,
+    "s": 0.2999999985117493,
+    "depth": 124.03,
+    "weather": false,
+    "cat": "Sports",
+    "edge": 0.7000000014882507,
+    "profit": 86.82100018458773
+   }
+  ]
+ },
+ "no": {
+  "target": "n-1",
+  "event_minutes_all_legs_traded": 69303,
+  "events_with_any_full_minute": 3800,
+  "violations": 41771,
+  "violations_1c_plus": 20917,
+  "episodes_1c_plus": 16110,
+  "violations_1c_and_50usd_per_week": 1.8983050847457628,
+  "profit_usd_sum_at_traded_depth": 16710.823057078003,
+  "median_sum": 2.9930000000000003,
+  "by_category": [
+   {
+    "cat": "Sports",
+    "len": 12084,
+    "profit": 13031.456556332023
+   },
+   {
+    "cat": "Weather",
+    "len": 3949,
+    "profit": 910.6617643471145
+   },
+   {
+    "cat": "Culture",
+    "len": 1974,
+    "profit": 1014.439171833168
+   },
+   {
+    "cat": "Politics",
+    "len": 1825,
+    "profit": 1001.3485730472789
+   },
+   {
+    "cat": "Finance",
+    "len": 604,
+    "profit": 463.4297081067612
+   },
+   {
+    "cat": "Tech",
+    "len": 271,
+    "profit": 165.28591625416078
+   },
+   {
+    "cat": "Crypto",
+    "len": 210,
+    "profit": 124.20136715749548
+   }
+  ],
+  "weather_only": {
+   "event_minutes": 6741,
+   "violations_1c_plus": 3723
+  },
+  "top": [
+   {
+    "event_id": "156550",
+    "minute": "2026-01-24 19:23:00.000000000+00:00",
+    "k": 3,
+    "n": 3,
+    "s": 1.05,
+    "depth": 166.11,
+    "weather": false,
+    "cat": "Sports",
+    "edge": 0.95,
+    "profit": 157.80450000000002
+   },
+   {
+    "event_id": "189041",
+    "minute": "2026-02-08 18:18:00.000000000+00:00",
+    "k": 3,
+    "n": 3,
+    "s": 1.63,
+    "depth": 314.98,
+    "weather": false,
+    "cat": "Sports",
+    "edge": 0.3700000000000001,
+    "profit": 116.54260000000004
+   },
+   {
+    "event_id": "194788",
+    "minute": "2026-02-14 21:23:00.000000000+00:00",
+    "k": 3,
+    "n": 3,
+    "s": 1.55,
+    "depth": 249.5,
+    "weather": false,
+    "cat": "Sports",
+    "edge": 0.44999999999999996,
+    "profit": 112.27499999999999
+   },
+   {
+    "event_id": "189041",
+    "minute": "2026-02-08 18:01:00.000000000+00:00",
+    "k": 3,
+    "n": 3,
+    "s": 1.58,
+    "depth": 206.0,
+    "weather": false,
+    "cat": "Sports",
+    "edge": 0.41999999999999993,
+    "profit": 86.51999999999998
+   },
+   {
+    "event_id": "67284",
+    "minute": "2026-01-23 21:03:00.000000000+00:00",
+    "k": 4,
+    "n": 4,
+    "s": 2.969,
+    "depth": 2787.5,
+    "weather": false,
+    "cat": "Finance",
+    "edge": 0.03100000000000014,
+    "profit": 86.41250000000039
+   }
+  ]
+ }
+}

@@ -1,0 +1,381 @@
+{
+ "definition": "Same 1-in-25 market sample and hourly fair value as H9. When outcome 0 is under 10c we offer it at fv + d; when outcome 1 is under 10c we offer outcome 1 at (1 - fv) + d. One contract per hour, trade-through fills only, held to settlement. pnl per contract = sale price - payout.",
+ "requote_1h_offset_0c": {
+  "clusters": 2173,
+  "contracts": 21115.0,
+  "mean_c": -0.40246270423869285,
+  "ci_c": [
+   -1.9024417467111512,
+   0.7284130931383992
+  ],
+  "fills": 21115,
+  "by_category": {
+   "Crypto": {
+    "clusters": 244,
+    "contracts": 4386.0,
+    "mean_c": -2.1963064295485655,
+    "ci_c": [
+     -7.826522888057171,
+     1.5359536552066155
+    ]
+   },
+   "Culture": {
+    "clusters": 162,
+    "contracts": 3029.0,
+    "mean_c": -1.1564872895344993,
+    "ci_c": [
+     -7.389266780687177,
+     2.0611166004631443
+    ]
+   },
+   "Finance": {
+    "clusters": 198,
+    "contracts": 2684.0,
+    "mean_c": -1.4754098360655736,
+    "ci_c": [
+     -5.896104837444362,
+     1.069961401687606
+    ]
+   },
+   "Politics": {
+    "clusters": 163,
+    "contracts": 4561.0,
+    "mean_c": 1.8140758605568954,
+    "ci_c": [
+     1.3331692785218876,
+     2.226090454869927
+    ]
+   },
+   "Sports": {
+    "clusters": 1380,
+    "contracts": 6107.0,
+    "mean_c": 0.09137055837563414,
+    "ci_c": [
+     -0.5492175458585827,
+     0.7422356024875689
+    ]
+   },
+   "Tech": {
+    "clusters": 26,
+    "contracts": 348.0,
+    "mean_c": -0.6724137931034487,
+    "note": "under 30 clusters"
+   }
+  }
+ },
+ "requote_1h_offset_1c": {
+  "clusters": 946,
+  "contracts": 4783.0,
+  "mean_c": -1.2176458289776286,
+  "ci_c": [
+   -3.9406213469587845,
+   1.1104880800237167
+  ],
+  "fills": 4783,
+  "by_category": {
+   "Crypto": {
+    "clusters": 175,
+    "contracts": 1268.0,
+    "mean_c": -3.1466876971608806,
+    "ci_c": [
+     -11.195885344604761,
+     2.9414140559235804
+    ]
+   },
+   "Culture": {
+    "clusters": 124,
+    "contracts": 792.0,
+    "mean_c": -1.279040404040405,
+    "ci_c": [
+     -9.66969174100537,
+     4.022881934824351
+    ]
+   },
+   "Finance": {
+    "clusters": 144,
+    "contracts": 635.0,
+    "mean_c": -2.480314960629921,
+    "ci_c": [
+     -9.57412832418742,
+     2.4306566903838065
+    ]
+   },
+   "Politics": {
+    "clusters": 122,
+    "contracts": 1043.0,
+    "mean_c": 3.465963566634708,
+    "ci_c": [
+     2.1313540310889607,
+     4.436066550359559
+    ]
+   },
+   "Sports": {
+    "clusters": 363,
+    "contracts": 955.0,
+    "mean_c": -3.260732984293194,
+    "ci_c": [
+     -6.476511913522376,
+     -0.7413379467183324
+    ]
+   },
+   "Tech": {
+    "clusters": 18,
+    "contracts": 90.0,
+    "mean_c": 2.8111111111111104,
+    "note": "under 30 clusters"
+   }
+  }
+ },
+ "requote_1h_offset_2c": {
+  "clusters": 797,
+  "contracts": 2524.0,
+  "mean_c": -1.19175911251981,
+  "ci_c": [
+   -3.2839698786510523,
+   0.6111554082929153
+  ],
+  "fills": 2524,
+  "by_category": {
+   "Crypto": {
+    "clusters": 132,
+    "contracts": 605.0,
+    "mean_c": -1.1752066115702475,
+    "ci_c": [
+     -7.644982387963552,
+     4.151861066777807
+    ]
+   },
+   "Culture": {
+    "clusters": 109,
+    "contracts": 355.0,
+    "mean_c": 1.0281690140845061,
+    "ci_c": [
+     -4.544926218748586,
+     5.016357059339374
+    ]
+   },
+   "Finance": {
+    "clusters": 123,
+    "contracts": 366.0,
+    "mean_c": -1.9316939890710383,
+    "ci_c": [
+     -7.201269665683384,
+     2.527775422807693
+    ]
+   },
+   "Politics": {
+    "clusters": 103,
+    "contracts": 528.0,
+    "mean_c": 3.8371212121212115,
+    "ci_c": [
+     2.15651891958661,
+     5.055435549433937
+    ]
+   },
+   "Sports": {
+    "clusters": 315,
+    "contracts": 613.0,
+    "mean_c": -6.789559543230016,
+    "ci_c": [
+     -11.105014519706023,
+     -3.355565500492012
+    ]
+   },
+   "Tech": {
+    "clusters": 15,
+    "contracts": 57.0,
+    "mean_c": 3.175438596491228,
+    "note": "under 30 clusters"
+   }
+  }
+ },
+ "requote_5m_offset_0c": {
+  "clusters": 3039,
+  "contracts": 63416.0,
+  "mean_c": -0.19745805474959,
+  "ci_c": [
+   -1.8763818632692233,
+   0.9287345998414662
+  ],
+  "fills": 63416,
+  "by_category": {
+   "Crypto": {
+    "clusters": 250,
+    "contracts": 11448.0,
+    "mean_c": -1.2902690426275347,
+    "ci_c": [
+     -7.68205823900635,
+     2.46360566824459
+    ]
+   },
+   "Culture": {
+    "clusters": 169,
+    "contracts": 7668.0,
+    "mean_c": -2.113328116849243,
+    "ci_c": [
+     -10.575153249018406,
+     2.203971921170271
+    ]
+   },
+   "Finance": {
+    "clusters": 210,
+    "contracts": 8971.0,
+    "mean_c": -0.8255489911938471,
+    "ci_c": [
+     -4.660359639707589,
+     0.4339158367359114
+    ]
+   },
+   "Politics": {
+    "clusters": 177,
+    "contracts": 12509.0,
+    "mean_c": 2.1103205691901827,
+    "ci_c": [
+     1.5502785997879578,
+     2.6491393431376764
+    ]
+   },
+   "Sports": {
+    "clusters": 2205,
+    "contracts": 22314.0,
+    "mean_c": -0.03526933763556531,
+    "ci_c": [
+     -0.44888787852393586,
+     0.35504735603138493
+    ]
+   },
+   "Tech": {
+    "clusters": 28,
+    "contracts": 506.0,
+    "mean_c": 0.49209486166007893,
+    "note": "under 30 clusters"
+   }
+  }
+ },
+ "requote_5m_offset_1c": {
+  "clusters": 1661,
+  "contracts": 9696.0,
+  "mean_c": -1.377887788778878,
+  "ci_c": [
+   -3.8961470844736876,
+   0.5824426776161677
+  ],
+  "fills": 9696,
+  "by_category": {
+   "Crypto": {
+    "clusters": 191,
+    "contracts": 2312.0,
+    "mean_c": -2.0692041522491325,
+    "ci_c": [
+     -9.127886309640184,
+     3.509237486851329
+    ]
+   },
+   "Culture": {
+    "clusters": 133,
+    "contracts": 1337.0,
+    "mean_c": -2.6417352281226636,
+    "ci_c": [
+     -13.841100474777452,
+     4.370254589338347
+    ]
+   },
+   "Finance": {
+    "clusters": 170,
+    "contracts": 1088.0,
+    "mean_c": -3.776654411764706,
+    "ci_c": [
+     -9.748735274445982,
+     0.9094411820367188
+    ]
+   },
+   "Politics": {
+    "clusters": 143,
+    "contracts": 1954.0,
+    "mean_c": 3.7574206755373587,
+    "ci_c": [
+     2.346157080332999,
+     4.765103904678067
+    ]
+   },
+   "Sports": {
+    "clusters": 1007,
+    "contracts": 2876.0,
+    "mean_c": -3.0368567454798336,
+    "ci_c": [
+     -5.112139501837705,
+     -1.3132347658096892
+    ]
+   },
+   "Tech": {
+    "clusters": 17,
+    "contracts": 129.0,
+    "mean_c": 3.5426356589147283,
+    "note": "under 30 clusters"
+   }
+  }
+ },
+ "requote_5m_offset_2c": {
+  "clusters": 1450,
+  "contracts": 4814.0,
+  "mean_c": -2.0315745741587037,
+  "ci_c": [
+   -3.68401667962178,
+   -0.5422940512789126
+  ],
+  "fills": 4814,
+  "by_category": {
+   "Crypto": {
+    "clusters": 143,
+    "contracts": 925.0,
+    "mean_c": 0.19783783783783765,
+    "ci_c": [
+     -5.0823222358782205,
+     4.250635757147311
+    ]
+   },
+   "Culture": {
+    "clusters": 122,
+    "contracts": 459.0,
+    "mean_c": 0.6383442265795207,
+    "ci_c": [
+     -4.610035500747384,
+     4.357361894861895
+    ]
+   },
+   "Finance": {
+    "clusters": 152,
+    "contracts": 590.0,
+    "mean_c": -5.350847457627117,
+    "ci_c": [
+     -10.947588427648553,
+     -0.13903926562666516
+    ]
+   },
+   "Politics": {
+    "clusters": 125,
+    "contracts": 839.0,
+    "mean_c": 3.367103694874851,
+    "ci_c": [
+     1.7439016858802119,
+     4.773747241315252
+    ]
+   },
+   "Sports": {
+    "clusters": 894,
+    "contracts": 1924.0,
+    "mean_c": -5.326403326403326,
+    "ci_c": [
+     -7.817554467384848,
+     -3.077578881599501
+    ]
+   },
+   "Tech": {
+    "clusters": 14,
+    "contracts": 77.0,
+    "mean_c": 4.207792207792209,
+    "note": "under 30 clusters"
+   }
+  }
+ }
+}

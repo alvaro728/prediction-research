@@ -1,0 +1,36 @@
+{
+ "definition": "Near-simultaneous version: last taker-buy price per side per venue within 10s of each 10-second mark. Fees as in h6.",
+ "snapshots": 17622,
+ "pm_self_sum_c": {
+  "n": 16834,
+  "median": 100.99999999999997,
+  "share_below_99c": 0.03409765949863372
+ },
+ "k_self_sum_c": {
+  "n": 12278,
+  "median": 102.0,
+  "share_below_99c": 0.026144323179670956
+ },
+ "cross_venue_net_c": {
+  "n": 27714,
+  "median": -2.397828253983124,
+  "share_net_1c_plus": 0.2364508912463015
+ },
+ "cross_venue_net_when_both_venues_sane": {
+  "n": 22732,
+  "median_c": -2.6785336926417944,
+  "share_net_1c_plus": 0.23196375153967974,
+  "windows_with_1c_plus": 197
+ },
+ "flagged_baskets_realised": {
+  "clusters": 197,
+  "contracts": 5273.0,
+  "mean_c": 0.11817552619249728,
+  "ci_c": [
+   -5.368432342814243,
+   5.677240993260367
+  ]
+ },
+ "flagged_baskets_expected_net_c_before_settlement": 6.755763237172964,
+ "flagged_baskets_both_legs_lost": 514
+}

@@ -1,6 +1,6 @@
 # Polymarket data plan
 
-Status: Phase 1 started 4 December 2026. H2 and H3 cross-checks done on Jan-Feb 2026 trades (`research/polymarket_h2_h3.md`); H1 on crypto fills and the user_features "who wins" profile are next. Written 4 December 2026 after Hugo's note that "Polymarket we should def get all" and that most research papers use the on-chain corpus.
+Status: Phase 1 done 4 December 2026. H2 and H3 cross-checks (`research/polymarket_h2_h3.md`), then every hypothesis H1 to H11 on Jan-Feb 2026 trades (`research/polymarket_all_hypotheses.md`; H7 not testable). H1 used the Gregoire trades rather than the crypto fills dataset, since they cover the same windows with addresses. The user_features "who wins" profile is next. Written 4 December 2026 after Hugo's note that "Polymarket we should def get all" and that most research papers use the on-chain corpus.
 
 ## Why Polymarket
 
