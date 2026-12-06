@@ -12,6 +12,7 @@ Ground rules from the plan, enforced in code: nothing here holds a key that can 
 | `mechanics/` | Mechanics note (fees, rounding, order types, settlement rules) and `fee_table.py` | 2 |
 | `recorder/` | H1 recorder for the last two minutes of each 15-minute window, fair-value model, analysis with the kill rule | 7 (H1) |
 | `scanner/` | H4/H5 scanner over every open Kalshi market, snapshot and watch modes | 7 (H4, H5) |
+| `h18/` | Daily KXFEDDECISION book snapshot and CME FedWatch probabilities | H18 |
 | `notebooks/` | H1 trade pre-test, H2/H3 calibration, H1 recorder analysis; figures in `notebooks/figures/` | H1, H2, H3 |
 | `papers/` | One notes file per paper, five-line template | 5 |
 | `research/` | Hypothesis database (`hypotheses.csv`), 40-row market survey (`market_survey.csv`), data inventory (`data_sources.md`), hypothesis audit (`hypothesis_audit.md`), market discovery (`market_discovery.md`) | 3, 4, 6 |
@@ -77,6 +78,18 @@ python3 -m scanner.scan watch --every 300 --out data   # repeat; follows each fl
 ```
 
 Snapshots land in `data/snapshots/<date>/` and flags in `data/flags/<date>.jsonl`. Flags are split into riskless (H4A all-NO, H5 nested ladders) and conditional (H4B all-YES, which only holds if the outcome set is truly exhaustive; check the rules before counting one). A GitHub Action (`.github/workflows/daily-scan.yml`) runs one pass a day and keeps the output as a build artifact.
+
+### H18 Fed decision logger
+
+```bash
+python3 -m h18.log --out data
+```
+
+One pass records every open `KXFEDDECISION` market: the quoted prices and the full YES and NO bid ladders from the public order book. Files land in `data/h18/<date>/snapshot_<HHMMSS>.json` with `schema_version` 1 and stay out of git, same as the scanner. `.github/workflows/daily-h18.yml` runs at 14:30 UTC, with the H4/H5 scan, and uploads the file as an artifact kept 90 days. The logger does not sign Kalshi requests and has no order path.
+
+The file's `comparison` block is the kill-rule check, and it runs only when FedWatch probabilities are present. It covers the next meeting only. FedWatch publishes the probability of each target-rate level at a meeting, and the Kalshi contract pays the change at that meeting, so those match only when today's target range is the rate going in. Later meetings are stored and not forced into a gap. The hurdle is the maker fee per contract (100-contract cent rounding in `prlib/fees.py`) plus half the spread. A second flag adds the taker fee. The current target, used for that crosswalk, is the public FRED series `DFEDTARU` and `DFEDTARL`.
+
+CME does not publish those probabilities without an entitled account. On 6 December 2026 an unauthenticated GET of `https://markets.api.cmegroup.com/fedwatch/v1/forecasts` returned 401. The [FedWatch End-of-Day API](https://www.cmegroup.com/market-data/market-data-api/fedwatch-api.html) is a paid product (listed at $25/month) and uses OAuth ([endpoint reference](https://cmegroupclientsite.atlassian.net/wiki/spaces/EPICSANDBOX/pages/457320466/CME+FedWatch+End-of-Day+API), [token endpoint](https://cmegroupclientsite.atlassian.net/wiki/display/EPICSANDBOX/Client+API+Service+Adoption+using+OAuth+2.0+Protocol)). Until `CME_FEDWATCH_CLIENT_ID` and `CME_FEDWATCH_CLIENT_SECRET` are set, or a short-lived `CME_FEDWATCH_ACCESS_TOKEN`, the job still writes the Kalshi snapshot and sets `fedwatch.available` to false. The [Atlanta Fed Market Probability Tracker](https://www.atlantafed.org/research-and-data/data/market-probability-tracker) is a different object, an options-implied distribution for three-month SOFR, and is not used in its place. The public FedWatch tool page is not an unauthenticated data API.
 
 ### Bulk pulls for the notebooks
 

@@ -1,6 +1,6 @@
 # Data sources
 
-Workstream 4. Last checked 4 December 2026.
+Workstream 4. Last checked 4 December 2026. H18 rows checked 6 December 2026.
 
 | Source | What it gives | Access | Gap | Used by |
 |---|---|---|---|---|
@@ -15,3 +15,5 @@ Workstream 4. Last checked 4 December 2026.
 | [Open-Meteo previous-runs API](https://open-meteo.com/en/docs/previous-runs-api) | Hourly forecasts as issued 1 and 2 days earlier (`temperature_2m_previous_day1/2`) for any coordinate | Free, no key | Model grid point, not the station | H10 on Polymarket |
 | [PollyWetter station table](https://pollywetter.com/stations) | Settlement airport (ICAO) for each Polymarket temperature city | Public page | Current list; early-2026 stations may differ | H10 |
 | FRED and agency sites | Economic releases and weather for H7 | Free | None known | H7 |
+| [CME FedWatch End-of-Day API](https://www.cmegroup.com/market-data/market-data-api/fedwatch-api.html) | Meeting-by-meeting probabilities of the federal funds target range, from 30-day fed funds futures. Base `https://markets.api.cmegroup.com/fedwatch/v1` | Paid OAuth. Listed at $25/month. Unauthenticated GET `/forecasts` returned 401 on 6 Dec 2026 | No public unauthenticated feed. The Atlanta Fed Market Probability Tracker is a different series (options on three-month SOFR) and is not a substitute. The tool page is not a data API | `h18/` when `CME_FEDWATCH_CLIENT_ID` and `CME_FEDWATCH_CLIENT_SECRET` (or `CME_FEDWATCH_ACCESS_TOKEN`) are set. Until then the logger records the gap |
+| [FRED DFEDTARU / DFEDTARL](https://fred.stlouisfed.org/series/DFEDTARU) | Current federal funds target range, upper and lower, percent | Public CSV, no key | Used only to turn FedWatch target-level probabilities into the next meeting's hike/cut/hold. Not a FedWatch source | `h18/` after a FedWatch payload arrives |

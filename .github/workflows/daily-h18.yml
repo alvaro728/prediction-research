@@ -1,0 +1,31 @@
+name: daily-h18
+# H18: one KXFEDDECISION book snapshot a day, plus CME FedWatch when entitled.
+# Same clock as daily-scan (14:30 UTC). Kalshi market data needs no key.
+# Optional Actions secrets: CME_FEDWATCH_CLIENT_ID and CME_FEDWATCH_CLIENT_SECRET,
+# or a short-lived CME_FEDWATCH_ACCESS_TOKEN. If they are unset the job still
+# writes the Kalshi snapshot and records the FedWatch gap.
+on:
+  schedule:
+    - cron: "30 14 * * *"
+  workflow_dispatch:
+jobs:
+  log:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - run: python -m h18.log --out h18_out
+        env:
+          CME_FEDWATCH_CLIENT_ID: ${{ secrets.CME_FEDWATCH_CLIENT_ID }}
+          CME_FEDWATCH_CLIENT_SECRET: ${{ secrets.CME_FEDWATCH_CLIENT_SECRET }}
+          CME_FEDWATCH_ACCESS_TOKEN: ${{ secrets.CME_FEDWATCH_ACCESS_TOKEN }}
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with:
+          name: h18-${{ github.run_id }}
+          path: h18_out
+          retention-days: 90

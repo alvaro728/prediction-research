@@ -14,7 +14,7 @@ Last updated 6 December 2026. Read this first when picking the work up in a new 
 | Dashboard | Source in `dashboard/`, public at https://prediction-research.pplx.app; panel guide in `docs/dashboard-guide.md` |
 | Paper notes | `papers/` (11 notes, all seeded) |
 | Polymarket work | Plan in `docs/polymarket-plan.md`; code in `polymarket/`; results in `research/polymarket_h2_h3.md` and `research/polymarket_all_hypotheses.md` (every H) |
-| Automation | `tests.yml` (pytest) and `daily-scan.yml` (H4/H5 scanner, 14:30 UTC) |
+| Automation | `tests.yml` (pytest), `daily-scan.yml` (H4/H5 scanner, 14:30 UTC), `daily-h18.yml` (H18, 14:30 UTC) |
 
 ## Ground rules
 
@@ -38,7 +38,7 @@ Paper trading until a hypothesis passes its kill rule. Quarter Kelly and a cap o
 3. H11: re-run the Polymarket interval resampled by event; then the Kalshi economics and Fed test.
 4. H3 resting-order fill simulation on Kalshi once order book data is recorded; use the trade-through rule from `polymarket/full.py`.
 5. H4/H5: 48 hours of scanner `watch` at 60-second intervals.
-6. H18: start recording CME FedWatch and KXFEDDECISION daily before the 9 December decision.
+6. H18: the daily logger is `h18/` (`.github/workflows/daily-h18.yml`, 14:30 UTC). Kalshi KXFEDDECISION books record with no key. CME FedWatch has no unauthenticated feed (the EOD API returned 401 on 6 Dec and is a paid OAuth product). The job records that gap until `CME_FEDWATCH_CLIENT_ID` and `CME_FEDWATCH_CLIENT_SECRET` are set as Actions secrets.
 7. Agree weekly call, account, budget and test order before Gate 1 (20 December).
 
 ## Updating the dashboard
