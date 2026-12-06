@@ -1,4 +1,4 @@
-"""Export a sealed E1 REST JSONL capture to a versioned Parquet dataset."""
+"""Export sealed Kalshi collector or E1 JSONL to a versioned Parquet dataset."""
 
 from __future__ import annotations
 
@@ -20,12 +20,14 @@ from marketdata import schema
 from recorder import records
 from recorder.record_15m import KRAKEN, KRAKEN_KEYS
 
-DATASET = "e1_kalshi_rest"
+DATASET = "kalshi_market_data"
 VENUE = "kalshi"
 PROXY = "prediction_research"
 SETTLEMENT_KINDS = {"result", "settlement_pending", "settlement_error", "settlement_incomplete"}
 CONTROL_KINDS = {"run_start", "run_end", "book_gap", "spot_gap", "discovery_gap",
-                 "discovery_error", "record_quarantined"}
+                 "discovery_error", "record_quarantined", "trade_gap", "trade_coverage",
+                 "trade_conflict", "selection_changed", "ws_connected", "ws_disconnected",
+                 "ws_gap", "ws_duplicate", "ws_ack", "ws_rejected", "subscription_ack"}
 ISO_TIME = re.compile(r"(\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2})(?:\.(\d{1,9}))?(Z|[+-]\d{2}:\d{2})")
 SECOND = 1_000_000_000
 INT_MAX = (1 << 63) - 1
@@ -114,11 +116,18 @@ def envelope(record, raw_id, ordinal, kind, *, provider=VENUE, venue=VENUE, inst
         if not isinstance(reason, str):
             raise ValueError("invalid quality reason")
         flags.append(reason)
+    live = record.get("capture_format") == "kalshi_collector"
+    raw = record.get("raw") or {}
+    msg = raw.get("msg") or {}
     return {
         "observation_id": f"{raw_id}:{provider}", "raw_id": raw_id, "observation_type": kind,
-        "provider_id": provider, "dataset_id": DATASET, "venue_id": venue,
+        "provider_id": provider, "dataset_id": DATASET if live else "e1_kalshi_rest", "venue_id": venue,
         "instrument_id": f"{venue or provider}:{native}" if native else None, "native_instrument_id": native,
-        "capture_run_id": record.get("run_id"), "ingest_ordinal": ordinal,
+        "capture_run_id": record.get("run_id"), "ingest_ordinal": record.get("ingest_ordinal", ordinal),
+        "connection_id": record.get("connection_id"), "source_seq": record.get("seq"),
+        "subscription_id": str(record["sid"]) if record.get("sid") is not None else None,
+        "source_clock": str(msg["clock"]) if "clock" in msg else None,
+        "published_at_ns": epoch_ns(record.get("sending_ts_ms", raw.get("sending_ts_ms")), scale=1_000_000),
         "source_ts_ns": source[0], "source_ts_kind": source[1],
         "received_at_ns": receipt, "scheduled_at_ns": scheduled,
         "schema_version": schema.SCHEMA_VERSION, "quality_flags": flags,
@@ -164,6 +173,8 @@ def spot_rows(record, raw_id, ordinal):
 
 
 def receipt_time(record):
+    if record.get("received_at_ns") is not None:
+        return epoch_ns(record["received_at_ns"], scale=1)
     # The epoch field is more precise than the ISO rendering emitted by E1.
     if record.get("recv_ts") is not None:
         return epoch_ns(record["recv_ts"])
@@ -191,11 +202,22 @@ def normalize(record, raw_id, ordinal):
             "volume": exact(native_raw.get("volume_fp")), "volume_24h": exact(native_raw.get("volume_24h_fp")),
             "open_interest": exact(native_raw.get("open_interest_fp")),
         })]
-    if kind == "book":
-        book_raw = native_raw.get("orderbook_fp") or {}
+    if kind in {"book", "book_delta"}:
+        book_raw = native_raw.get("msg") or native_raw.get("orderbook_fp") or {}
         clock = native_raw if "ts_ms" in native_raw or "ts" in native_raw else book_raw
         source = source_time(clock, iso_field="ts", millis_field="ts_ms", kind="book_event")
-        obs = envelope(record, raw_id, ordinal, "book_snapshot", source=source, receipt=receipt)
+        delta = kind == "book_delta"
+        obs = envelope(record, raw_id, ordinal, kind if delta else "book_snapshot", source=source, receipt=receipt)
+        top = {key: exact(record.get(key)) for key in ("best_yes_bid", "best_yes_ask", "yes_bid_size", "yes_ask_size")}
+        bid, ask = top["best_yes_bid"], top["best_yes_ask"]
+        if bid is not None and ask is not None and bid >= ask:
+            obs["quality_flags"].append("crossed_or_locked_book")
+        if delta:
+            return [(obs, "book_events", {
+                "event_type": "delta", "levels": [{"outcome_id": record["side"], "side": "bid",
+                                                 "price": exact(record["price"]), "quantity": exact(record["change"])}],
+                "size_after": exact(record["size_after"]), **top,
+            })]
         if not record["yes"] and not record["no"]:
             obs["quality_flags"].append("empty_book")
         elif not record["yes"] or not record["no"]:
@@ -207,7 +229,19 @@ def normalize(record, raw_id, ordinal):
                 if price is None or quantity is None or not 0 <= price <= 1 or quantity < 0:
                     raise ValueError("invalid price or quantity in book level")
                 levels.append({"outcome_id": outcome, "side": "bid", "price": price, "quantity": quantity})
-        return [(obs, "book_events", {"event_type": "snapshot", "requested_depth": record.get("depth"), "levels": levels})]
+        return [(obs, "book_events", {"event_type": "snapshot", "requested_depth": record.get("depth"),
+                                      "levels": levels, **top})]
+    if kind == "trade":
+        clock = source_time(native_raw, iso_field="ts", millis_field="ts_ms", kind="trade")
+        if clock[0] is None and native_raw.get("created_time"):
+            clock = iso_ns(native_raw["created_time"]), "trade"
+        obs = envelope(record, raw_id, ordinal, kind, source=clock, receipt=receipt)
+        obs["native_event_id"] = native_raw["trade_id"]
+        return [(obs, "trades", {
+            "trade_id": native_raw["trade_id"], "yes_price": exact(record["yes_price"]),
+            "no_price": exact(record["no_price"]), "quantity": exact(record["quantity"]),
+            "taker_side": record.get("taker_side"), "is_block_trade": native_raw.get("is_block_trade"),
+        })]
     if kind in SETTLEMENT_KINDS:
         inner = native_raw.get("market") or {}
         finalized = iso_ns(record.get("settlement_ts"))
@@ -215,12 +249,17 @@ def normalize(record, raw_id, ordinal):
         obs = envelope(record, raw_id, ordinal, kind, source=source, receipt=receipt, reason=record.get("reason"))
         outcome = record.get("result") or None
         official_value = exact(record.get("expiration_value"))
-        complete = outcome in {"yes", "no"} and official_value is not None and record.get("complete", True) is True
+        payout = exact(inner.get("settlement_value_dollars"))
+        if record.get("capture_format") == "kalshi_collector":
+            complete = record.get("complete") is True
+        else:
+            complete = outcome in {"yes", "no"} and official_value is not None and record.get("complete", True) is True
         if not complete:
             obs["quality_flags"].append("incomplete_settlement")
         return [(obs, "settlements", {
             "status": inner.get("status") or kind, "outcome_id": outcome, "benchmark_id": record.get("index_id"),
-            "official_value": official_value, "finalized_at_ns": finalized, "complete": complete,
+            "official_value": official_value, "settlement_payout": payout,
+            "finalized_at_ns": finalized, "complete": complete,
             "received_after_deadline": record.get("received_after_deadline"),
         })]
     if kind in CONTROL_KINDS:
@@ -299,9 +338,9 @@ def coverage(tables):
         for item in rows:
             obs = by_id[item["observation_id"]]
             key = obs["capture_run_id"], obs["instrument_id"]
-            if table == "book":
+            if table == "book" and item["event_type"] == "snapshot":
                 observed.setdefault(key, []).append((obs["scheduled_at_ns"], obs["received_at_ns"]))
-            elif item["complete"]:
+            elif table == "settlement" and item["complete"]:
                 complete.add(key)
 
     windows = []
@@ -376,7 +415,7 @@ def export(path: Path, out: Path) -> Path:
             "record_15m.py": file_sha(Path(records.__file__).with_name("record_15m.py")),
         },
     }
-    dataset_version = f"e1-rest-v{schema.SCHEMA_VERSION}-{sha256(json_bytes(identity))[:24]}"
+    dataset_version = f"kalshi-v{schema.SCHEMA_VERSION}-{sha256(json_bytes(identity))[:24]}"
     dest = out / dataset_version
     if dest.exists():
         verify_existing(dest, identity)

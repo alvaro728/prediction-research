@@ -12,6 +12,7 @@ with read/market-data permissions only.
 from __future__ import annotations
 
 import os
+import logging
 import time
 from typing import Any, Iterator
 
@@ -21,6 +22,7 @@ from . import auth as _auth
 
 DEFAULT_BASE = "https://api.elections.kalshi.com/trade-api/v2"
 API_PREFIX = "/trade-api/v2"
+LOG = logging.getLogger(__name__)
 
 
 class KalshiError(RuntimeError):
@@ -39,6 +41,7 @@ class Kalshi:
         timeout: float = 15.0,
         max_attempts: int = 6,
         authenticate: bool = True,
+        parse_float=None,
     ) -> None:
         self.base = (base or os.environ.get("KALSHI_BASE") or DEFAULT_BASE).rstrip("/")
         self.signer = (signer if signer is not None else _auth.Signer.from_env()) if authenticate else None
@@ -48,6 +51,8 @@ class Kalshi:
         self.min_interval = min_interval
         self.timeout = timeout
         self.max_attempts = max_attempts
+        self.parse_float = parse_float
+        self.response_received_at_ns: int | None = None
         self.response_received_at: float | None = None
         self.s = requests.Session()
         self.s.headers["User-Agent"] = "prediction-research/0.1 (read-only research)"
@@ -58,6 +63,7 @@ class Kalshi:
         params = {k: v for k, v in params.items() if v is not None}
         url = self.base + path
         self.response_received_at = None
+        self.response_received_at_ns = None
         for attempt in range(self.max_attempts):
             wait = self.min_interval - (time.monotonic() - self._last)
             if wait > 0:
@@ -72,16 +78,19 @@ class Kalshi:
                 if attempt == self.max_attempts - 1:
                     reason = "timeout" if isinstance(e, requests.Timeout) else "network_error"
                     raise KalshiError(f"GET {path}: {type(e).__name__}", reason) from e
+                LOG.warning("GET %s: %s, retrying", path, type(e).__name__)
                 time.sleep(1.5 * 2**attempt)
                 continue
-            self.response_received_at = time.time()
+            self.response_received_at_ns = time.time_ns()
+            self.response_received_at = self.response_received_at_ns / 1_000_000_000
             if (r.status_code == 429 or r.status_code >= 500) and attempt < self.max_attempts - 1:
+                LOG.warning("GET %s: HTTP %s, backing off", path, r.status_code)
                 time.sleep(min(30, 1.0 * 2**attempt))
                 continue
             if r.status_code >= 400:
                 raise KalshiError(f"GET {path} -> HTTP {r.status_code}", f"http_{r.status_code}", r.content)
             try:
-                return r.json()
+                return r.json(parse_float=self.parse_float) if self.parse_float else r.json()
             except ValueError as e:
                 raise KalshiError(f"GET {path}: invalid JSON", "invalid_payload", r.content) from e
         raise KalshiError(f"GET {path}: no request attempts")

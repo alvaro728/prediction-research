@@ -2,7 +2,7 @@
 
 import polars as pl
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 NUMBER = pl.Decimal(precision=38, scale=18)
 TEXT, INT, BOOL = pl.String, pl.Int64, pl.Boolean
 
@@ -28,13 +28,19 @@ TABLES = {
         "strike_type": TEXT, "floor_strike": NUMBER, "price_grid": TEXT,
         "volume": NUMBER, "volume_24h": NUMBER, "open_interest": NUMBER,
     },
+    "trades": {
+        "observation_id": TEXT, "trade_id": TEXT, "yes_price": NUMBER, "no_price": NUMBER,
+        "quantity": NUMBER, "taker_side": TEXT, "is_block_trade": BOOL,
+    },
     "book_events": {
         "observation_id": TEXT, "event_type": TEXT, "requested_depth": INT,
+        "best_yes_bid": NUMBER, "best_yes_ask": NUMBER, "yes_bid_size": NUMBER, "yes_ask_size": NUMBER,
+        "size_after": NUMBER,
         "levels": pl.List(pl.Struct({"outcome_id": TEXT, "side": TEXT, "price": NUMBER, "quantity": NUMBER})),
     },
     "settlements": {
         "observation_id": TEXT, "status": TEXT, "outcome_id": TEXT, "benchmark_id": TEXT,
-        "official_value": NUMBER, "finalized_at_ns": INT, "complete": BOOL, "received_after_deadline": BOOL,
+        "official_value": NUMBER, "settlement_payout": NUMBER, "finalized_at_ns": INT, "complete": BOOL, "received_after_deadline": BOOL,
     },
     "external_observations": {
         "observation_id": TEXT, "metric": TEXT, "units": TEXT,

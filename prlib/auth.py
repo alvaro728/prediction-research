@@ -20,9 +20,9 @@ class Signer:
         self.key = private_key
 
     @classmethod
-    def from_env(cls) -> "Signer | None":
-        key_id = os.environ.get("KALSHI_KEY_ID")
-        path = os.environ.get("KALSHI_PRIVATE_KEY_PATH")
+    def from_env(cls, key_var="KALSHI_KEY_ID", path_var="KALSHI_PRIVATE_KEY_PATH") -> "Signer | None":
+        key_id = os.environ.get(key_var)
+        path = os.environ.get(path_var)
         if not key_id or not path:
             return None
         from cryptography.hazmat.primitives import serialization

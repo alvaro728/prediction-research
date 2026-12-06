@@ -48,6 +48,10 @@ export KALSHI_PRIVATE_KEY_PATH="$HOME/.kalshi/kalshi.pem"
 python3 -m mechanics.fee_table           # plan's 95/97/98c table, cent and direct-member rounding
 ```
 
+### General Kalshi market data collector
+
+See the [read-only collector runbook](docs/kalshi-collector.md) for configurable discovery, REST and WebSocket capture, restart recovery, and DuckDB queries.
+
 ### H1 recorder
 
 See the [E1 recorder runbook](docs/recorder-e1.md) for a bounded BTC capture and its coverage and settlement report.

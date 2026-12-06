@@ -7,7 +7,7 @@ from pathlib import Path
 
 REQUIRED_FIELDS = {
     "market": ("ticker",),
-    "book": ("ticker", "yes", "no", "recv_ts"),
+    "book": ("ticker", "yes", "no"),
     "book_gap": ("ticker", "scheduled_ts", "reason"),
     "spot": ("coin", "t"),
     "spot_gap": ("coins", "from_slot", "until_slot"),
@@ -24,6 +24,8 @@ def decode_record(raw: bytes) -> dict:
     kind = record["kind"]
     if any(key not in record for key in REQUIRED_FIELDS.get(kind, ())):
         raise ValueError("missing recorder fields")
+    if kind == "book" and "recv_ts" not in record and "received_at_ns" not in record:
+        raise ValueError("missing book receipt time")
     for key in ("recv_ts", "scheduled_ts", "book_start_ts", "book_close_ts", "request_started_ts", "request_seconds"):
         if key in record and (not isinstance(record[key], (float, int)) or not math.isfinite(record[key])):
             raise ValueError(f"invalid {key}")
