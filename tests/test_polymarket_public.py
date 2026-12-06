@@ -173,3 +173,51 @@ def test_chart_boundary_and_positions_snapshot_use_explicit_time_semantics():
     }, wallet="0x" + "b" * 40)
     assert capture.observations[1]["source_ts_ns"] is None
     assert capture.tables["positions"][0]["last_event_at_ns"] == 44_000_000_000
+
+
+def test_shared_envelope_and_wallet_research_flags(tmp_path):
+    from marketdata.schema import SCHEMA_VERSION, TABLES
+
+    capture = Capture()
+    frame = capture.raw("wallet_positions", api.DATA + "/v2/positions", {}, b"test", RECEIVED)
+    assert capture.add("positions", frame, {
+        "condition_id": CONDITION,
+        "token_id": TOKEN,
+        "event_id": "42",
+        "last_event_at": 44,
+        "current_size": 3,
+        "status": "CLOSED",
+    }, wallet="0x" + "b" * 40, wallet_from_recent_trade=True)
+    capture.write(tmp_path / "capture")
+    manifest = json.loads((tmp_path / "capture" / "manifest.json").read_text())
+    assert manifest["observation_schema_version"] == SCHEMA_VERSION
+    with duckdb.connect() as db:
+        envelope = db.read_parquet(str(tmp_path / "capture" / "observations.parquet"))
+        assert set(TABLES["observations"]) <= set(envelope.columns)
+        assert envelope.project(
+            "schema_version, native_event_id, source_ts_ns, received_at_ns, available_at_ns"
+        ).fetchone() == (SCHEMA_VERSION, "42", None, RECEIVED, None)
+    assert {"current_wallet_snapshot", "wallet_selected_from_recent_trade"} <= set(
+        capture.observations[0]["quality_flags"]
+    )
+
+
+def test_resolution_validates_condition_and_payout_vector_without_substitution():
+    capture = Capture()
+    frame = capture.raw("resolution", api.DATA + "/v2/resolutions", {}, b"test", RECEIVED)
+    record = {"status": "resolved", "condition_id": CONDITION, "payouts": ["0.5", "0.5"]}
+    assert not capture.add("resolutions", frame, record, condition="0x" + "b" * 64, outcome_count=2)
+    assert capture.add("resolutions", frame, record, condition=CONDITION, outcome_count=2)
+    assert capture.tables["resolutions"][0]["payouts"] == [Decimal("0.5"), Decimal("0.5")]
+    assert "invalid_official_payout_vector" not in capture.observations[0]["quality_flags"]
+    assert capture.add("resolutions", frame, {**record, "payouts": ["1"]}, condition=CONDITION, outcome_count=2)
+    assert "invalid_official_payout_vector" in capture.observations[1]["quality_flags"]
+
+
+def test_rest_book_rejects_mismatched_outcome_token():
+    capture = Capture()
+    frame = capture.raw("rest_book", api.CLOB + "/book", {}, b"test", RECEIVED)
+    assert not capture.add("books", frame, {
+        "market": CONDITION, "asset_id": "2", "asks": [], "bids": [],
+    }, condition=CONDITION, token=TOKEN)
+    assert capture.issues[0]["reason"] == "invalid_books:ValueError"

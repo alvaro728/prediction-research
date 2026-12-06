@@ -237,7 +237,7 @@ def collect(api, args):
     closed_context = market_context(closed)
     live_context = market_context(live)
     if live_context:
-        condition, token, market_id = live_context
+        condition, token, market_id, _ = live_context
         prices = {"token_id": token, "start": now - 1800, "end": now, "bucket_seconds": 60}
         feed("recent_prices", "prices", "prices-history", prices, condition=condition, token=token)
         trades = feed("market_trades", "trades", "trades", {"condition": condition, "taker_only": "true"})
@@ -262,8 +262,10 @@ def collect(api, args):
             if isinstance(row, dict) and valid_wallet(row.get("proxy_wallet"))
         ), None)
         if wallet:
-            feed("wallet_activity", "activity", "activity", {"user": wallet, "start": now - 7 * 86400})
-            feed("wallet_positions", "positions", "positions", {"user": wallet}, wallet=wallet)
+            wallet_context = {"wallet_from_recent_trade": not bool(args.wallet), "wallet": wallet}
+            feed("wallet_activity", "activity", "activity",
+                 {"user": wallet, "start": now - 7 * 86400, "end": now}, **wallet_context)
+            feed("wallet_positions", "positions", "positions", {"user": wallet}, **wallet_context)
         else:
             capture.issue("wallet", "no_wallet_in_sample")
         websocket_sample(capture, condition, [token], args.ws_seconds)
@@ -271,12 +273,13 @@ def collect(api, args):
         capture.issue("selected_market", "no_market_with_valid_token")
 
     if closed_context:
-        condition, token, _ = closed_context
+        condition, token, _, outcome_count = closed_context
         frame, payload = single("resolution", DATA, "/v2/resolutions", {"condition": condition})
         resolutions = payload.get("data") if isinstance(payload, dict) else None
         if isinstance(resolutions, list) and resolutions:
             for index, resolution in enumerate(resolutions):
-                capture.add("resolutions", frame, resolution, condition=condition, row_index=index)
+                capture.add("resolutions", frame, resolution, condition=condition, row_index=index,
+                            outcome_count=outcome_count)
         elif payload is not None:
             capture.issue("resolution", "no_resolution_rows", frame)
         feed("closed_market_trades", "trades", "trades", {"condition": condition, "taker_only": "true"})
@@ -299,7 +302,7 @@ def market_context(market):
         return None
     if not tokens or not isinstance(tokens[0], str) or not tokens[0].isascii() or not tokens[0].isdecimal():
         return None
-    return condition, tokens[0], str(market.get("id", ""))
+    return condition.lower(), tokens[0], str(market.get("id", "")), len(tokens)
 
 
 def valid_wallet(value):

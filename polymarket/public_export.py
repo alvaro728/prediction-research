@@ -12,7 +12,7 @@ from uuid import uuid4
 import polars as pl
 
 from marketdata.export_e1 import epoch_ns, exact, file_sha, iso_ns, sha256
-from marketdata.schema import BOOL, INT, NUMBER, TABLES, TEXT
+from marketdata.schema import BOOL, INT, NUMBER, SCHEMA_VERSION, TABLES, TEXT
 
 
 LEVELS = pl.List(pl.Struct({"side": TEXT, "price": NUMBER, "size": NUMBER}))
@@ -107,8 +107,20 @@ def normalize(kind, record, context):
         raise ValueError("expected an object")
     frame = context["frame"]
     sample = frame["sample"]
-    condition = record.get("condition_id") or record.get("conditionId") or context.get("condition")
-    token = token_string(record.get("token_id") or record.get("asset_id") or context.get("token"))
+    native_condition = record.get("condition_id") or record.get("conditionId")
+    if kind == "books":
+        native_condition = native_condition or record.get("market")
+    if kind == "fees":
+        native_condition = native_condition or record.get("c")
+    expected_condition = context.get("condition")
+    if native_condition and expected_condition and native_condition.lower() != expected_condition.lower():
+        raise ValueError("condition does not match request")
+    condition = native_condition or expected_condition
+    condition = condition.lower() if condition else None
+    native_token = record.get("token_id") or record.get("asset_id")
+    if native_token and context.get("token") and native_token != context["token"]:
+        raise ValueError("outcome token does not match request")
+    token = token_string(native_token or context.get("token"))
     stamp, time_kind = None, None
     fields = {name: exact(record.get(key)) for name, key in NUMERIC_FIELDS.get(kind, {}).items()}
     flags = []
@@ -162,6 +174,9 @@ def normalize(kind, record, context):
                       payouts=numeric_lists(record.get("payouts")), transaction_hash=record.get("transaction_hash"))
         if not fields["payouts"]:
             flags.append("missing_official_payouts")
+        elif (any(value is None or value < 0 for value in fields["payouts"])
+              or (context.get("outcome_count") and len(fields["payouts"]) != context["outcome_count"])):
+            flags.append("invalid_official_payout_vector")
     elif kind == "fees":
         fee = record.get("fd") or {}
         fields.update(base_fee=exact(record.get("base_fee")), rate=exact(fee.get("r")),
@@ -194,6 +209,10 @@ def normalize(kind, record, context):
     if token is None and kind in {"books", "prices", "positions", "trades"}:
         flags.append("missing_token")
     flags.extend(f"missing_{key}" for key in EXPECTED[kind] if fields.get(key) in (None, "", []))
+    if kind == "positions":
+        flags.append("current_wallet_snapshot")
+    if kind in {"activity", "positions"} and context.get("wallet_from_recent_trade"):
+        flags.append("wallet_selected_from_recent_trade")
     return condition, token, stamp, time_kind, fields, flags
 
 
@@ -252,16 +271,23 @@ class Capture:
             "polymarket_data_v2" if "/v2/" in frame["url"] else
             "polymarket_gamma" if "gamma-api." in frame["url"] else "polymarket_clob"
         )
+        native_event = record.get("event_id")
+        if kind == "markets":
+            events = record.get("events")
+            if isinstance(events, list) and len(events) == 1 and isinstance(events[0], dict):
+                native_event = events[0].get("id")
         self.observations.append({
             "observation_id": observation_id, "raw_id": frame["raw_id"], "observation_type": kind,
             "provider_id": provider, "dataset_id": "polymarket_public", "venue_id": "polymarket",
             "instrument_id": f"polymarket:{condition}" if condition else None,
-            "native_instrument_id": condition, "native_event_id": None, "capture_run_id": self.run_id,
+            "native_instrument_id": condition,
+            "native_event_id": str(native_event) if native_event is not None else None,
+            "capture_run_id": self.run_id,
             "ingest_ordinal": ordinal, "connection_id": context.get("connection"),
-            "subscription_id": context.get("connection"), "source_clock": "polymarket" if stamp else None,
+            "subscription_id": context.get("connection"),
             "source_ts_ns": stamp, "source_ts_kind": time_kind if stamp is not None else None,
-            "received_at_ns": frame["received_at_ns"], "available_at_ns": frame["received_at_ns"],
-            "schema_version": 1, "quality_flags": flags, "sample": sample, "token_id": token,
+            "received_at_ns": frame["received_at_ns"], "available_at_ns": None,
+            "schema_version": SCHEMA_VERSION, "quality_flags": flags, "sample": sample, "token_id": token,
             "raw_row_index": context.get("row_index", 0), "raw_child_index": context.get("child_index"),
         })
         self.tables[kind].append({"observation_id": observation_id, **row})
@@ -324,7 +350,8 @@ class Capture:
                 capture_output=True, text=True, check=False,
             ).stdout.strip()
             manifest = {
-                "schema_version": 1, "run_id": self.run_id, "git_head": revision or None,
+                "schema_version": 2, "observation_schema_version": SCHEMA_VERSION,
+                "run_id": self.run_id, "git_head": revision or None,
                 "capture_code_sha256": {
                     name: file_sha(Path(__file__).with_name(name)) for name in ("public_api.py", "public_export.py")
                 },
