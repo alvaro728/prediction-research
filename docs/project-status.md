@@ -16,6 +16,8 @@ Last updated 6 December 2026. Read this first when picking the work up in a new 
 | Polymarket work | Plan in `docs/polymarket-plan.md`; code in `polymarket/`; results in `research/polymarket_h2_h3.md` and `research/polymarket_all_hypotheses.md` (every H) |
 | Automation | `tests.yml` (pytest) and `daily-scan.yml` (H4/H5 scanner, 14:30 UTC) |
 
+**Known mismatch (checked 6 December 2026).** The Code and data row above still says this repo is private. A read-only `GET /repos/alvaro728/prediction-research` returned `"private": false` and `"visibility": "public"`. Repository visibility was left unchanged.
+
 ## Ground rules
 
 Paper trading until a hypothesis passes its kill rule. Quarter Kelly and a cap on the first pilot after that. Read-only API keys only. Hugo owns workspace, data access and tooling; Alvaro owns mechanics, stats and backtests.
