@@ -16,6 +16,11 @@ data/snapshots/*
 !data/polymarket/
 data/polymarket/*
 !data/polymarket/derived/
+# H18 daily log: csv + last_run.json are tracked; parquet stays local
+!data/h18/
+data/h18/*
+!data/h18/fed_log.csv
+!data/h18/last_run.json
 
 # papers: notes only, no PDFs
 papers/*.pdf

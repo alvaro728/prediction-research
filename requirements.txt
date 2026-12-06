@@ -10,3 +10,4 @@ nbclient>=0.10
 ipykernel>=6.29
 polars>=1.0
 duckdb>=1.4,<2
+pyarrow>=15
