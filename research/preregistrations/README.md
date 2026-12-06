@@ -4,10 +4,11 @@ A pre-registration fixes the test before anyone looks at its result: the univers
 
 | Hypothesis | Owner | Status | File |
 |---|---|---|---|
+| H11 macro and Fed longshots | Alvaro | DRAFT, not locked. Post-hoc origin | [H11.md](H11.md) |
 | H12 NO-side maker in Kalshi mention markets | Alvaro | DRAFT, not locked | [H12.md](H12.md) |
 | H13 partly observed outcomes (TSA, weather, YouTube) | Hugo | DRAFT, not locked | [H13.md](H13.md) |
 
-H11 (macro and Fed longshots) still needs its own pre-registration, as the R1 audit says (`research/hypothesis_audit.md`). It should reuse this layout.
+H11 reuses this layout. It was chosen after Polymarket results had already been seen. That file says so, and it says which periods were examined.
 
 ## Lock procedure
 
@@ -24,4 +25,4 @@ H11 (macro and Fed longshots) still needs its own pre-registration, as the R1 au
 - Standard error and CI: event-clustered. Bootstrap seed 7 and 10,000 resamples, as in `research/recluster_h2_h3.py`.
 - Real bid and ask from the order book or market quote at decision time. Candle closes and last prices are never used as a quote.
 - Fillability is reported next to every P&L figure, and zero-fill opportunities stay in the denominator.
-- `power.py` regenerates the power and operating-characteristic tables in the two files. It reads no market data.
+- `power.py` regenerates the power and operating-characteristic tables in the three files. It reads no market data.
