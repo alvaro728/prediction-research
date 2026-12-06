@@ -31,17 +31,20 @@ import argparse
 import asyncio
 import datetime as dt
 import json
+import math
 import os
 import signal
 import sys
 import threading
 import time
 from pathlib import Path
+from uuid import uuid4
 
 import requests
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from prlib.kalshi import Kalshi, KalshiError  # noqa: E402
+from recorder.records import decode_record  # noqa: E402
 
 SERIES = {c: f"KX{c}15M" for c in ("BTC", "ETH", "SOL", "XRP", "DOGE")}
 CFB_INDEX = {"BTC": "BRTI", "ETH": "ETHUSD_RTI", "SOL": "SOLUSD_RTI", "XRP": "XRPUSD_RTI", "DOGE": "DOGEUSD_RTI"}
@@ -63,16 +66,67 @@ class Sink:
         self.lock = threading.Lock()
         self.day, self.fh = None, None
         self.count = 0
+        self.run_id = uuid4().hex
+
+    def quarantine(self, raw: bytes, name: str) -> str:
+        path = self.out / "quarantine" / f"{self.run_id}.{uuid4().hex}.{name}"
+        path.parent.mkdir(exist_ok=True)
+        path.write_bytes(raw)
+        return str(path.relative_to(self.out))
+
+    def repair_tail(self, path: Path) -> str | None:
+        if not path.exists():
+            return
+        with path.open("r+b") as fh:
+            end = fh.seek(0, os.SEEK_END)
+            if not end:
+                return
+            fh.seek(-1, os.SEEK_END)
+            if fh.read(1) == b"\n":
+                return
+            start = end
+            while start:
+                offset = max(0, start - 8192)
+                fh.seek(offset)
+                last = fh.read(start - offset).rfind(b"\n")
+                start = offset + last + 1 if last >= 0 else offset
+                if last >= 0:
+                    break
+            fh.seek(start)
+            tail = fh.read()
+            try:
+                decode_record(tail)
+                valid = True
+            except (ValueError, UnicodeError):
+                valid = False
+            if valid:
+                fh.write(b"\n")
+            else:
+                saved = self.quarantine(tail, "truncated.bin")
+                fh.truncate(start)
+                print(f"[recorder] preserved malformed tail in {saved}", file=sys.stderr, flush=True)
+                return saved
+        return None
 
     def write(self, rec: dict) -> None:
         rec.setdefault("recv_ts", time.time())
-        day = dt.datetime.fromtimestamp(rec["recv_ts"], dt.timezone.utc).strftime("%Y-%m-%d")
+        rec.setdefault("run_id", self.run_id)
+        stamp = dt.datetime.fromtimestamp(rec["recv_ts"], dt.timezone.utc)
+        rec.setdefault("recv_utc", stamp.isoformat(timespec="microseconds"))
+        day = stamp.strftime("%Y-%m-%d")
         with self.lock:
             if day != self.day:
                 if self.fh:
                     self.fh.close()
-                self.fh = open(self.out / f"{day}.{self.mode}.jsonl", "a", buffering=1)
+                path = self.out / f"{day}.{self.mode}.jsonl"
+                quarantined = self.repair_tail(path)
+                self.fh = path.open("a", buffering=1, encoding="utf-8")
                 self.day = day
+                if quarantined:
+                    incident = {key: rec[key] for key in ("run_id", "recv_ts", "recv_utc")}
+                    self.fh.write(json.dumps({**incident, "kind": "record_quarantined",
+                                              "quarantine": quarantined}) + "\n")
+                    self.count += 1
             self.fh.write(json.dumps(rec, separators=(",", ":")) + "\n")
             self.count += 1
 
@@ -86,7 +140,15 @@ def parse_ts(s: str) -> float:
     return dt.datetime.fromisoformat(s.replace("Z", "+00:00")).timestamp()
 
 
-def current_markets(k: Kalshi, coins: list[str], after: float = 0.0) -> dict[str, dict]:
+def wait_until(timestamp: float) -> bool:
+    """Wait for a UTC deadline, rechecking wall time after a suspend or clock adjustment."""
+    while (remaining := timestamp - time.time()) > 0:
+        if STOP.wait(min(1, remaining)):
+            return True
+    return STOP.is_set()
+
+
+def current_markets(k: Kalshi, coins: list[str], after: float = 0.0, on_error=None) -> dict[str, dict]:
     """The next-closing open 15-minute market for each coin, keyed by ticker.
 
     Markets closing at or before `after` are skipped, so a window that has just
@@ -98,11 +160,23 @@ def current_markets(k: Kalshi, coins: list[str], after: float = 0.0) -> dict[str
             ms = list(k.markets(series_ticker=SERIES[c], status="open", limit=5, max_pages=1))
         except KalshiError as e:
             print(f"[warn] market lookup {c}: {e}", file=sys.stderr)
+            if on_error is not None:
+                on_error(c, e)
             continue
-        ms = [m for m in ms if parse_ts(m["close_time"]) > max(after, time.time())]
-        ms.sort(key=lambda m: m["close_time"])
-        if ms:
-            m = ms[0]
+        eligible = []
+        for market in ms:
+            try:
+                close = parse_ts(market["close_time"])
+                if not isinstance(market["ticker"], str):
+                    raise ValueError("invalid ticker")
+            except (KeyError, TypeError, ValueError, AttributeError):
+                if on_error is not None:
+                    on_error(c, KalshiError("invalid market metadata", "invalid_payload"))
+                continue
+            if close > max(after, time.time()):
+                eligible.append((close, market))
+        if eligible:
+            _, m = min(eligible, key=lambda pair: pair[0])
             m["_coin"] = c
             out[m["ticker"]] = m
     return out
@@ -115,42 +189,84 @@ def market_meta(m: dict) -> dict:
 
 
 # ----------------------------------------------------------------- spot proxy
+def request_failure(sink: Sink, error) -> dict:
+    if isinstance(error, KalshiError):
+        details = {"reason": error.reason, "error": str(error)}
+        if error.raw is not None:
+            details["quarantine"] = sink.quarantine(error.raw, "response.bin")
+        return details
+    reason = "timeout" if isinstance(error, requests.Timeout) else "network_error"
+    return {"reason": reason, "error": type(error).__name__}
+
+
+def spot_request(s: requests.Session, sink: Sink, url: str, **params) -> dict:
+    start = time.monotonic()
+    try:
+        response = s.get(url, params=params, timeout=2)
+    except requests.RequestException as e:
+        return {"recv_ts": time.time(), "request_seconds": time.monotonic() - start,
+                **request_failure(sink, e)}
+    info = {"recv_ts": time.time(), "request_seconds": time.monotonic() - start}
+    try:
+        info["raw"] = response.json()
+    except ValueError:
+        info["quarantine"] = sink.quarantine(response.content, "spot-response.bin")
+        info["reason"] = "invalid_payload"
+    if not response.ok:
+        info["reason"] = f"http_{response.status_code}"
+    return info
+
+
+def midpoint(bid, ask) -> float:
+    bid, ask = float(bid), float(ask)
+    if not (0 < bid <= ask and math.isfinite(ask)):
+        raise ValueError("invalid bid or ask")
+    return (bid + ask) / 2
+
+
 def spot_loop(sink: Sink, coins: list[str]) -> None:
-    s = requests.Session()
-    s.headers["User-Agent"] = "prediction-research/0.1"
-    kr_pairs = ",".join(KRAKEN[c] for c in coins)
-    next_t = int(time.time()) + 1
-    while not STOP.is_set():
-        delay = next_t - time.time()
-        if delay > 0:
-            time.sleep(delay)
-        t0 = time.time()
-        kr = {}
-        try:
-            r = s.get("https://api.kraken.com/0/public/Ticker", params={"pair": kr_pairs}, timeout=2)
-            res = r.json().get("result") or {}
-            for c in coins:
-                for key in KRAKEN_KEYS[c]:
-                    if key in res:
-                        v = res[key]
-                        kr[c] = (float(v["b"][0]) + float(v["a"][0])) / 2
-                        break
-        except Exception:
-            pass
-        for c in coins:
-            cb = None
-            try:
-                r = s.get(f"https://api.exchange.coinbase.com/products/{COINBASE[c]}/ticker", timeout=2)
-                j = r.json()
-                cb = (float(j["bid"]) + float(j["ask"])) / 2
-            except Exception:
-                pass
-            vals = [v for v in (cb, kr.get(c)) if v]
-            sink.write({"kind": "spot", "coin": c, "t": next_t, "coinbase": cb, "kraken": kr.get(c),
-                        "proxy": sum(vals) / len(vals) if vals else None, "recv_ts": t0})
-        next_t += 1
-        if time.time() > next_t:  # fell behind; skip ahead rather than burst
-            next_t = int(time.time()) + 1
+    with requests.Session() as session:
+        session.headers["User-Agent"] = "prediction-research/0.1"
+        collect_spot(session, sink, coins)
+
+
+def collect_spot(session, sink: Sink, coins: list[str]) -> None:
+    pairs = ",".join(KRAKEN[c] for c in coins)
+    slot = math.ceil(time.time())
+    while not wait_until(slot):
+        if time.time() >= slot + 1:
+            next_slot = math.ceil(time.time())
+            sink.write({"kind": "spot_gap", "coins": coins, "from_slot": slot,
+                        "until_slot": next_slot, "reason": "schedule_overrun"})
+            slot = next_slot
+            continue
+        kraken = spot_request(session, sink, "https://api.kraken.com/0/public/Ticker", pair=pairs)
+        for coin in coins:
+            sources = {
+                "kraken": kraken.copy(),
+                "coinbase": spot_request(session, sink, f"https://api.exchange.coinbase.com/products/{COINBASE[coin]}/ticker"),
+            }
+            for name, source in sources.items():
+                if "reason" in source:
+                    continue
+                raw = source["raw"]
+                try:
+                    if name == "coinbase":
+                        source["mid"] = midpoint(raw["bid"], raw["ask"])
+                        source["source_ts"] = raw.get("time")
+                        source["source_ts_kind"] = "last_trade"
+                    else:
+                        prices = next(raw["result"][key] for key in KRAKEN_KEYS[coin] if key in raw["result"])
+                        source["mid"] = midpoint(prices["b"][0], prices["a"][0])
+                except (KeyError, TypeError, ValueError, IndexError, StopIteration):
+                    source["reason"] = "missing_or_invalid_quote"
+            values = [source["mid"] for source in sources.values() if "mid" in source]
+            sink.write({"kind": "spot", "coin": coin, "t": slot, "scheduled_ts": slot,
+                        "recv_ts": max(source["recv_ts"] for source in sources.values()),
+                        "benchmark": "spot_proxy", "sources": sources,
+                        "coinbase": sources["coinbase"].get("mid"), "kraken": sources["kraken"].get("mid"),
+                        "proxy": sum(values) / len(values) if values else None})
+        slot += 1
 
 
 # ----------------------------------------------------------------- results
@@ -176,54 +292,178 @@ def fetch_results(k: Kalshi, sink: Sink, markets: list[dict]) -> None:
 
 
 # ----------------------------------------------------------------- REST mode
-def run_rest(args, k: Kalshi, sink: Sink) -> None:
-    th = threading.Thread(target=spot_loop, args=(sink, args.coins), daemon=True)
-    th.start()
+def poll_book(k: Kalshi, sink: Sink, market: dict, slot: float, close: float) -> None:
+    ticker = market["ticker"]
+    context = {"ticker": ticker, "coin": market["_coin"], "scheduled_ts": slot,
+               "source": "kalshi_rest", "depth": market["_depth"]}
+    started_at = time.time()
+    start = time.monotonic()
+    try:
+        raw = k.get(f"/markets/{ticker}/orderbook", depth=market["_depth"])
+    except KalshiError as e:
+        sink.write({"kind": "book_gap", **context, "request_started_ts": started_at,
+                    "request_seconds": time.monotonic() - start,
+                    "recv_ts": k.response_received_at or time.time(), **request_failure(sink, e)})
+        return
+    received = k.response_received_at or time.time()
+    duration = time.monotonic() - start
+    book = raw.get("orderbook_fp") if isinstance(raw, dict) else None
+    fields = ("yes_dollars", "no_dollars")
+    valid = isinstance(book, dict) and all(name in book for name in fields)
+    if valid:
+        try:
+            valid = all(isinstance(level, (list, tuple)) and len(level) >= 2
+                        and all(math.isfinite(float(value)) for value in level[:2])
+                        for name in fields for level in book[name] or [])
+            valid = valid and all(book[name] is None or isinstance(book[name], list) for name in fields)
+        except (TypeError, ValueError):
+            valid = False
+    timing = {"recv_ts": received, "request_started_ts": started_at,
+              "request_seconds": duration}
+    if not valid or received >= close:
+        sink.write({"kind": "book_gap", **context, **timing, "raw": raw,
+                    "reason": "invalid_payload" if not valid else "received_after_close"})
+        return
+    sink.write({"kind": "book", **context, **timing, "raw": raw,
+                "source_ts": raw.get("ts_ms") or raw.get("ts") or book.get("ts_ms") or book.get("ts"),
+                "secs_to_close": close - received, "yes": book["yes_dollars"] or [],
+                "no": book["no_dollars"] or []})
+
+
+def capture_books(k: Kalshi, sink: Sink, markets: dict, close: float, pre: int) -> None:
+    start = close - pre
+    for market in markets.values():
+        sink.write({**market_meta(market), "raw": {key: value for key, value in market.items() if not key.startswith("_")},
+                    "book_start_ts": start, "book_close_ts": close, "expected_book_slots": pre,
+                    "benchmark": {"type": "official_settlement", "index_id": CFB_INDEX[market["_coin"]]}})
+    first = max(0, min(pre, math.floor(time.time() - start)))
+    for i in range(pre):
+        slot = start + i
+        if wait_until(slot):
+            return
+        for market in markets.values():
+            if i < first or time.time() >= slot + 1:
+                sink.write({"kind": "book_gap", "ticker": market["ticker"], "coin": market["_coin"],
+                            "scheduled_ts": slot, "reason": "late_start" if i < first else "schedule_overrun"})
+            else:
+                poll_book(k, sink, market, slot, close)
+
+
+def rest_client() -> Kalshi:
+    return Kalshi(authenticate=False, timeout=2, max_attempts=1)
+
+
+def collect_settlements(sink: Sink, markets: list[dict], close: float, timeout: float) -> None:
+    pending = {market["ticker"]: market for market in markets}
+    k = rest_client()
+    with k.s:
+        close_deadline = close + timeout
+        deadline = time.monotonic() + max(0, close_deadline - time.time())
+        wait_until(close)
+        while pending and not STOP.is_set() and time.monotonic() < deadline and time.time() < close_deadline:
+            for ticker, market in list(pending.items()):
+                if STOP.is_set() or time.monotonic() >= deadline or time.time() >= close_deadline:
+                    break
+                start = time.monotonic()
+                context = {"ticker": ticker, "coin": market["_coin"], "source": "kalshi_rest"}
+                try:
+                    raw = k.get(f"/markets/{ticker}")
+                except KalshiError as e:
+                    sink.write({"kind": "settlement_error", **context,
+                                "request_seconds": time.monotonic() - start,
+                                "recv_ts": k.response_received_at or time.time(), **request_failure(sink, e)})
+                    continue
+                observed = raw.get("market") if isinstance(raw, dict) else None
+                if not isinstance(observed, dict):
+                    sink.write({"kind": "settlement_error", **context, "raw": raw, "reason": "invalid_payload",
+                                "request_seconds": time.monotonic() - start,
+                                "recv_ts": k.response_received_at or time.time()})
+                    continue
+                result = observed.get("result")
+                value = observed.get("expiration_value")
+                try:
+                    has_value = math.isfinite(float(value))
+                except (TypeError, ValueError):
+                    has_value = False
+                final = result in ("yes", "no") and (observed.get("status") in ("finalized", "settled")
+                         or bool(observed.get("settlement_ts")))
+                complete = final and has_value
+                sink.write({"kind": "result" if final else "settlement_pending",
+                            **context, "result": result, "expiration_value": value if has_value else None,
+                            "floor_strike": observed.get("floor_strike") or market.get("floor_strike"),
+                            "close_time": observed.get("close_time") or market["close_time"],
+                            "settlement_ts": observed.get("settlement_ts"), "benchmark": "official_settlement",
+                            "index_id": CFB_INDEX[market["_coin"]], "complete": complete, "raw": raw,
+                            "request_seconds": time.monotonic() - start, "recv_ts": k.response_received_at or time.time(),
+                            "received_after_deadline": (k.response_received_at or time.time()) >= close_deadline})
+                if complete:
+                    pending.pop(ticker)
+            if pending:
+                STOP.wait(max(0, min(5, deadline - time.monotonic(), close_deadline - time.time())))
+    for ticker, market in pending.items():
+        sink.write({"kind": "settlement_incomplete", "ticker": ticker, "coin": market["_coin"],
+                    "reason": "interrupted" if STOP.is_set() else "settlement_timeout"})
+
+
+def run_rest(args, k: Kalshi, sink: Sink) -> int:
+    worker_errors = []
+
+    def run_worker(target, *worker_args):
+        try:
+            target(*worker_args)
+        except Exception as error:
+            worker_errors.append(error)
+            STOP.set()
+
+    spot_worker = threading.Thread(target=run_worker, args=(spot_loop, sink, args.coins))
+    spot_worker.start()
     done = 0
     last_close = 0.0
     fetchers: list[threading.Thread] = []
-    while not STOP.is_set() and (args.windows == 0 or done < args.windows):
-        mk = current_markets(k, args.coins, after=last_close)
-        # The next window's markets are listed a few seconds after the last one
-        # closes, and not always for every coin at once. Wait up to 60s for all.
-        waited = 0
-        while len(mk) < len(args.coins) and waited < 60 and not STOP.is_set():
-            time.sleep(5)
-            waited += 5
-            mk = current_markets(k, args.coins, after=last_close)
-        if not mk:
-            time.sleep(10)
-            continue
-        close = min(parse_ts(m["close_time"]) for m in mk.values())
-        mk = {t: m for t, m in mk.items() if parse_ts(m["close_time"]) == close}
-        last_close = close
-        for m in mk.values():
-            sink.write(market_meta(m))
-        start = close - args.pre
-        print(f"[rest] window closing {dt.datetime.fromtimestamp(close, dt.timezone.utc):%Y-%m-%d %H:%M} UTC: {', '.join(mk)}; "
-              f"recording from T-{args.pre}s", flush=True)
-        while time.time() < start and not STOP.is_set():
-            time.sleep(min(1.0, start - time.time()))
-        tick = int(time.time())
-        while time.time() < close + 3 and not STOP.is_set():
-            for t, m in mk.items():
-                try:
-                    ob = k.orderbook(t, depth=args.depth)
-                except KalshiError as e:
-                    print(f"[warn] book {t}: {e}", file=sys.stderr)
-                    continue
-                now = time.time()
-                sink.write({"kind": "book", "ticker": t, "coin": m["_coin"], "secs_to_close": round(close - now, 3),
-                            "yes": ob.get("yes_dollars") or [], "no": ob.get("no_dollars") or [], "recv_ts": now})
-            tick += 1
-            time.sleep(max(0.0, tick - time.time()))
-        ft = threading.Thread(target=fetch_results, args=(k, sink, list(mk.values())), daemon=True)
-        ft.start()
-        fetchers.append(ft)
-        done += 1
-        time.sleep(4)
-    for ft in fetchers:  # let the last result lookups finish before exiting
-        ft.join(timeout=300)
+
+    def lookup_error(coin, error):
+        sink.write({"kind": "discovery_error", "coin": coin, **request_failure(sink, error)})
+
+    try:
+        while not STOP.is_set() and (args.windows == 0 or done < args.windows):
+            mk = current_markets(k, args.coins, after=last_close, on_error=lookup_error)
+            waited = 0
+            while len(mk) < len(args.coins) and waited < 60 and not STOP.wait(5):
+                waited += 5
+                mk = current_markets(k, args.coins, after=last_close, on_error=lookup_error)
+            if not mk:
+                sink.write({"kind": "discovery_gap", "coins": args.coins, "reason": "no_open_market"})
+                STOP.wait(10)
+                continue
+            close = min(parse_ts(m["close_time"]) for m in mk.values())
+            mk = {t: m for t, m in mk.items() if parse_ts(m["close_time"]) == close}
+            for market in mk.values():
+                market["_depth"] = args.depth
+            last_close = close
+            print(f"[rest] window closing {dt.datetime.fromtimestamp(close, dt.timezone.utc).isoformat()}: "
+                  f"{', '.join(mk)}; recording from T-{args.pre}s", flush=True)
+            capture_books(k, sink, mk, close, args.pre)
+            if STOP.is_set():
+                for market in mk.values():
+                    sink.write({"kind": "settlement_incomplete", "ticker": market["ticker"],
+                                "coin": market["_coin"], "reason": "interrupted"})
+                break
+            fetchers = [thread for thread in fetchers if thread.is_alive()]
+            worker = threading.Thread(target=run_worker,
+                                      args=(collect_settlements, sink, list(mk.values()), close, args.settlement_timeout))
+            worker.start()
+            fetchers.append(worker)
+            done += 1
+        for worker in fetchers:
+            worker.join()
+    finally:
+        STOP.set()
+        spot_worker.join()
+        for worker in fetchers:
+            worker.join()
+    if worker_errors:
+        raise RuntimeError("REST capture worker failed") from worker_errors[0]
+    return done
 
 
 # ----------------------------------------------------------------- WS mode
@@ -292,26 +532,68 @@ def main() -> None:
     ap.add_argument("--pre", type=int, default=120, help="seconds before close to start saving books (rest)")
     ap.add_argument("--depth", type=int, default=10, help="book levels per side (rest)")
     ap.add_argument("--windows", type=int, default=0, help="stop after N windows (rest); 0 = run forever")
+    ap.add_argument("--max-runtime", type=float, help="stop after this many seconds (rest; one-window default: 1500)")
+    ap.add_argument("--settlement-timeout", type=float, default=300, help="seconds after close to wait for the result (rest)")
     ap.add_argument("--5hz", dest="fivehz", action="store_true", help="also record the 5Hz index feed (ws)")
     args = ap.parse_args()
     args.coins = [c.strip().upper() for c in args.coins.split(",") if c.strip()]
     bad = [c for c in args.coins if c not in SERIES]
     if bad:
-        sys.exit(f"unknown coins: {bad}")
+        ap.error(f"unknown coins: {bad}")
+    if not args.coins or len(args.coins) != len(set(args.coins)):
+        ap.error("--coins needs at least one coin and no duplicates")
+    if args.pre <= 0 or args.depth <= 0 or args.windows < 0:
+        ap.error("--pre and --depth must be positive and --windows cannot be negative")
+    if not math.isfinite(args.settlement_timeout) or args.settlement_timeout <= 0:
+        ap.error("--settlement-timeout must be positive and finite")
+    if args.max_runtime is None and args.mode == "rest" and args.windows:
+        args.max_runtime = 900 * args.windows + args.settlement_timeout + 300
+    if args.max_runtime is not None and (args.mode != "rest"
+                                          or not math.isfinite(args.max_runtime) or args.max_runtime <= 0):
+        ap.error("--max-runtime must be positive and finite and applies to REST only")
 
     sink = Sink(Path(args.out), args.mode)
-    signal.signal(signal.SIGINT, lambda *_: STOP.set())
-    signal.signal(signal.SIGTERM, lambda *_: STOP.set())
-    k = Kalshi()
+    STOP.clear()
+    reason = "completed"
+
+    def stop(cause):
+        nonlocal reason
+        if reason == "completed":
+            reason = cause
+        STOP.set()
+
+    signal.signal(signal.SIGINT, lambda *_: stop("signal"))
+    signal.signal(signal.SIGTERM, lambda *_: stop("signal"))
+    timer = threading.Timer(args.max_runtime, stop, args=("runtime_limit",)) if args.max_runtime else None
+    windows = 0
+    k = rest_client() if args.mode == "rest" else Kalshi()
     try:
+        sink.write({"kind": "run_start", "mode": args.mode, "coins": args.coins, "pre": args.pre,
+                    "depth": args.depth, "requested_windows": args.windows,
+                    "max_runtime_seconds": args.max_runtime, "settlement_timeout_seconds": args.settlement_timeout})
+        print(f"[recorder] run {sink.run_id}", flush=True)
+        if timer is not None:
+            timer.start()
         if args.mode == "rest":
-            run_rest(args, k, sink)
+            windows = run_rest(args, k, sink)
         else:
             asyncio.run(run_ws(args, k, sink))
+    except BaseException:
+        reason = "error"
+        raise
     finally:
         STOP.set()
+        if timer is not None:
+            timer.cancel()
+            if timer.ident is not None:
+                timer.join()
+        if args.mode == "rest":
+            k.s.close()
+        sink.write({"kind": "run_end", "reason": reason, "windows": windows})
         sink.close()
         print(f"saved {sink.count} records to {args.out}", flush=True)
+    if args.mode == "rest" and args.windows and windows < args.windows:
+        sys.exit(f"requested {args.windows} windows, finished {windows}: {reason}")
 
 
 if __name__ == "__main__":

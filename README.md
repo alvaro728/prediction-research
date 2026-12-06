@@ -48,7 +48,13 @@ export KALSHI_PRIVATE_KEY_PATH="$HOME/.kalshi/kalshi.pem"
 python3 -m mechanics.fee_table           # plan's 95/97/98c table, cent and direct-member rounding
 ```
 
+### General Kalshi market data collector
+
+See the [read-only collector runbook](docs/kalshi-collector.md) for configurable discovery, REST and WebSocket capture, restart recovery, and DuckDB queries.
+
 ### H1 recorder
+
+See the [E1 recorder runbook](docs/recorder-e1.md) for a bounded BTC capture and its coverage and settlement report.
 
 ```bash
 # public REST mode: books every second from T-120s, Coinbase + Kraken spot as an index proxy
@@ -106,6 +112,8 @@ cd dashboard && npm ci && npm run build   # output in dashboard/dist/public
 ```
 
 ## Where things stand
+
+See the [approved roadmap](docs/roadmap.md) for the research, engineering, and validation sequence. The [market data architecture](docs/data-architecture.md) includes the E1 Parquet export and DuckDB verification commands.
 
 Start with `docs/project-status.md` for the handoff summary and open items, and `docs/polymarket-plan.md` for the next data work. See `research/hypotheses.csv` for the live status of every hypothesis, and `mechanics/README.md` for the fee findings. First results are in the executed notebooks; all are smoke-test sizes, not the samples the kill rules need.
 
