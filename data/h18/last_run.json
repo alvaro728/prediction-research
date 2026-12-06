@@ -1,7 +1,7 @@
 {
-  "run_ts_utc": "2026-12-06T21:47:58.922973+00:00",
-  "run_ts_et": "2026-12-06T16:47:58.922973-05:00",
-  "client": "kalshi.client.KalshiPublicClient",
+  "run_ts_utc": "2026-12-06T22:16:52.649636+00:00",
+  "run_ts_et": "2026-12-06T17:16:52.649636-05:00",
+  "client": "prlib.kalshi.Kalshi",
   "n_events": 10,
   "n_markets": 50,
   "fedwatch": {
@@ -34,8 +34,8 @@
           "kalshi_ask": 0.01,
           "kalshi_last": 0.01,
           "kalshi_mid": 0.005,
-          "kalshi_volume": 1123587.95,
-          "kalshi_oi": 1115249.65,
+          "kalshi_volume": 1123774.98,
+          "kalshi_oi": 1115436.68,
           "fedwatch_prob": 0.0,
           "diff_mid": 0.005
         },
@@ -46,8 +46,8 @@
           "kalshi_ask": 0.01,
           "kalshi_last": 0.01,
           "kalshi_mid": 0.005,
-          "kalshi_volume": 2042495.71,
-          "kalshi_oi": 1870599.26,
+          "kalshi_volume": 2043150.33,
+          "kalshi_oi": 1871253.88,
           "fedwatch_prob": 0.0,
           "diff_mid": 0.005
         },
@@ -58,8 +58,8 @@
           "kalshi_ask": 0.03,
           "kalshi_last": 0.03,
           "kalshi_mid": 0.025,
-          "kalshi_volume": 19046004.36,
-          "kalshi_oi": 11819703.11,
+          "kalshi_volume": 19052482.23,
+          "kalshi_oi": 11826135.98,
           "fedwatch_prob": 0.0,
           "diff_mid": 0.025
         },
@@ -70,8 +70,8 @@
           "kalshi_ask": 0.97,
           "kalshi_last": 0.96,
           "kalshi_mid": 0.965,
-          "kalshi_volume": 9034978.95,
-          "kalshi_oi": 6103839.29,
+          "kalshi_volume": 9037964.58,
+          "kalshi_oi": 6106814.44,
           "fedwatch_prob": 0.985455,
           "diff_mid": -0.020455
         },
@@ -82,8 +82,8 @@
           "kalshi_ask": 0.02,
           "kalshi_last": 0.02,
           "kalshi_mid": 0.015,
-          "kalshi_volume": 16052463.5,
-          "kalshi_oi": 8759431.33,
+          "kalshi_volume": 16080496.0,
+          "kalshi_oi": 8760775.66,
           "fedwatch_prob": 0.014545,
           "diff_mid": 0.000455
         }
@@ -137,10 +137,10 @@
           "ticker": "KXFEDDECISION-27JAN-H25",
           "kalshi_bid": 0.56,
           "kalshi_ask": 0.57,
-          "kalshi_last": 0.56,
+          "kalshi_last": 0.57,
           "kalshi_mid": 0.565,
-          "kalshi_volume": 444979.06,
-          "kalshi_oi": 189848.61,
+          "kalshi_volume": 444996.09,
+          "kalshi_oi": 189865.64,
           "fedwatch_prob": 0.665455,
           "diff_mid": -0.100455
         },
@@ -607,25 +607,25 @@
           "outcome": "Hold",
           "ticker": "KXFEDDECISION-27DEC-H0",
           "kalshi_bid": 0.88,
-          "kalshi_ask": 0.92,
+          "kalshi_ask": 0.93,
           "kalshi_last": 0.93,
-          "kalshi_mid": 0.9,
+          "kalshi_mid": 0.905,
           "kalshi_volume": 42450.5,
           "kalshi_oi": 28663.97,
           "fedwatch_prob": 0.865217,
-          "diff_mid": 0.034783
+          "diff_mid": 0.039783
         },
         {
           "outcome": "Hike 25bps",
           "ticker": "KXFEDDECISION-27DEC-H25",
           "kalshi_bid": 0.01,
-          "kalshi_ask": 0.06,
+          "kalshi_ask": 0.07,
           "kalshi_last": 0.01,
-          "kalshi_mid": 0.035,
+          "kalshi_mid": 0.04,
           "kalshi_volume": 39198.83,
           "kalshi_oi": 9663.05,
           "fedwatch_prob": 0.0,
-          "diff_mid": 0.035
+          "diff_mid": 0.04
         },
         {
           "outcome": "Hike >25bps",
@@ -688,13 +688,13 @@
           "outcome": "Hike 25bps",
           "ticker": "KXFEDDECISION-28JAN-H25",
           "kalshi_bid": 0.17,
-          "kalshi_ask": 0.29,
+          "kalshi_ask": 0.25,
           "kalshi_last": 0.16,
-          "kalshi_mid": 0.23,
+          "kalshi_mid": 0.21,
           "kalshi_volume": 2719.46,
           "kalshi_oi": 1922.53,
           "fedwatch_prob": 0.0,
-          "diff_mid": 0.23
+          "diff_mid": 0.21
         },
         {
           "outcome": "Hike >25bps",
@@ -712,7 +712,7 @@
     }
   ],
   "files": {
-    "csv": "/workspace/prediction-research/data/h18/fed_log.csv",
-    "parquet": "/workspace/prediction-research/data/h18/fed_log.parquet"
+    "csv": "/agent/repos/prediction-research/data/h18/fed_log.csv",
+    "parquet": "/agent/repos/prediction-research/data/h18/fed_log.parquet"
   }
 }
