@@ -14,7 +14,7 @@ Ground rules from the plan, enforced in code: nothing here holds a key that can 
 | `scanner/` | H4/H5 scanner over every open Kalshi market, snapshot and watch modes | 7 (H4, H5) |
 | `notebooks/` | H1 trade pre-test, H2/H3 calibration, H1 recorder analysis; figures in `notebooks/figures/` | H1, H2, H3 |
 | `papers/` | One notes file per paper, five-line template | 5 |
-| `research/` | Hypothesis database (`hypotheses.csv`), 40-row market survey (`market_survey.csv`), data inventory (`data_sources.md`) | 3, 4, 6 |
+| `research/` | Hypothesis database (`hypotheses.csv`), 40-row market survey (`market_survey.csv`), data inventory (`data_sources.md`), hypothesis audit (`hypothesis_audit.md`), market discovery (`market_discovery.md`) | 3, 4, 6 |
 | `data/` | Small committed samples only; raw data stays local (see `.gitignore`) | |
 | `tests/` | Fee table, book maths, H1 model, scanner checks | |
 
