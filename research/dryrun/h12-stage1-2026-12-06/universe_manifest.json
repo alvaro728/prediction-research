@@ -1,0 +1,53 @@
+{
+ "event_fee_overrides": {},
+ "fetched_at_utc": "2026-12-06T22:41:27.735965+00:00",
+ "finished_at_utc": "2026-12-06T22:43:35.165463+00:00",
+ "git_sha": "8d2ae925ab9bb9c46c7371316b5dd61464950aa5",
+ "historical_cutoff": {
+  "market_positions_last_updated_ts": "2026-10-07T00:00:00Z",
+  "market_settled_ts": "2026-10-07T00:00:00Z",
+  "orders_updated_ts": "2026-11-22T00:00:00Z",
+  "trades_created_ts": "2026-10-07T00:00:00Z"
+ },
+ "holdout_start": "2026-10-07",
+ "series_excluded": {
+  "KXFEDMENTIONDURATION": "duration_ticker",
+  "KXLEAVITTMENTIONDURATION": "duration_ticker",
+  "KXTRUMPMENTIONDURATION": "duration_ticker"
+ },
+ "series_fee_changes_seen": 107,
+ "series_kept": 499,
+ "series_listed": 502,
+ "summary": {
+  "close_lag_vs_event_max": {
+   "markets": 6562,
+   "max_s": 2582661.0,
+   "share_over_600s": 0.35614142029868945,
+   "share_over_60s": 0.40505943309966475
+  },
+  "events_by_family": {
+   "earnings_call": 142,
+   "other_mentions": 201
+  },
+  "events_by_window": {
+   "dev": 3730,
+   "future": 4,
+   "holdout_R": 343,
+   "undated": 69
+  },
+  "markets_by_exclusion": {
+   "window_dev": 1221,
+   "window_future": 33,
+   "window_undated": 47
+  },
+  "rules_count_flag_markets": 0,
+  "rules_count_flag_series": [],
+  "undated_markets_closing_in_holdout_range": 47,
+  "undated_markets_listed": 47,
+  "universe_events": 343,
+  "universe_markets": 6562,
+  "universe_series": 203
+ },
+ "universe_hash": "d4507dcd04f6769ca057c00669974359b84fdecf233eb1c9f5586ce0d71e8ca5",
+ "window_end": "2026-12-06"
+}

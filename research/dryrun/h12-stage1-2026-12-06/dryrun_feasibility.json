@@ -1,0 +1,44 @@
+{
+ "benchmark": {
+  "requests": 5,
+  "median_request_s": 0.245,
+  "trades_per_page": 1000,
+  "mean_trade_size": 308.172888,
+  "median_trade_size": 40.0
+ },
+ "estimate": {
+  "markets": 6562,
+  "markets_needing_historical_tier": 1176,
+  "total_volume_contracts": 59017326.88,
+  "mean_size": {
+   "assumed_contracts_per_trade": 308.172888,
+   "trades_upper_bound": 191507,
+   "requests": 7748
+  },
+  "median_size": {
+   "assumed_contracts_per_trade": 40.0,
+   "trades_upper_bound": 1475433,
+   "requests": 8251
+  },
+  "requests_floor": 7738,
+  "seconds_per_request_measured": 0.245,
+  "seconds_per_request_used": 0.25,
+  "runtime_minutes": {
+   "1_workers": {
+    "floor": 32.2,
+    "mean_size": 32.3,
+    "median_size": 34.4
+   },
+   "2_workers": {
+    "floor": 16.1,
+    "mean_size": 16.1,
+    "median_size": 17.2
+   },
+   "3_workers": {
+    "floor": 10.7,
+    "mean_size": 10.8,
+    "median_size": 11.5
+   }
+  }
+ }
+}
