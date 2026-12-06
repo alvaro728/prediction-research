@@ -1,0 +1,11 @@
+[Unit]
+Description=Back up published collector data daily
+
+[Timer]
+OnCalendar=daily
+RandomizedDelaySec=15m
+Persistent=yes
+Unit=prediction-backup.service
+
+[Install]
+WantedBy=timers.target
