@@ -1,0 +1,17 @@
+[Unit]
+Description=H1 Kalshi 15-minute recorder (read-only)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=recorder
+WorkingDirectory=/opt/prediction-research
+EnvironmentFile=-/etc/prediction-research/recorder.env
+ExecStart=/opt/prediction-research/.venv/bin/python -m recorder.record_15m --coins BTC,ETH,SOL --out /var/lib/prediction-research/h1 --pre 120 --books auto --depth 50
+Restart=always
+RestartSec=5
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target

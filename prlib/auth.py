@@ -6,6 +6,8 @@ See https://docs.kalshi.com/getting_started/api_keys
 Keys are read from the environment only, never from the repo:
   KALSHI_KEY_ID             the key ID shown when the key was created
   KALSHI_PRIVATE_KEY_PATH   path to the PEM file, kept outside the repo
+  KALSHI_PRIVATE_KEY        PEM text, used only when a caller passes pem_var
+                            and the path variable is unset (host secret injection)
 """
 from __future__ import annotations
 
@@ -20,15 +22,21 @@ class Signer:
         self.key = private_key
 
     @classmethod
-    def from_env(cls, key_var="KALSHI_KEY_ID", path_var="KALSHI_PRIVATE_KEY_PATH") -> "Signer | None":
+    def from_env(cls, key_var="KALSHI_KEY_ID", path_var="KALSHI_PRIVATE_KEY_PATH",
+                 pem_var=None) -> "Signer | None":
         key_id = os.environ.get(key_var)
         path = os.environ.get(path_var)
-        if not key_id or not path:
+        pem = os.environ.get(pem_var).strip() if pem_var and os.environ.get(pem_var) else None
+        if not key_id or (not path and not pem):
             return None
         from cryptography.hazmat.primitives import serialization
 
-        with open(os.path.expanduser(path), "rb") as fh:
-            key = serialization.load_pem_private_key(fh.read(), password=None)
+        if path:
+            with open(os.path.expanduser(path), "rb") as fh:
+                raw = fh.read()
+        else:
+            raw = pem.encode()
+        key = serialization.load_pem_private_key(raw, password=None)
         return cls(key_id, key)
 
     def sign(self, text: str) -> str:

@@ -28,7 +28,7 @@ pytest -q
 
 Everything except the WebSocket recorder works with no account. Kalshi serves market data, order books and trades publicly; the WebSocket API needs a key even for public channels ([Kalshi WebSocket quick start](https://docs.kalshi.com/getting_started/quick_start_websockets)).
 
-### API key (only for `--mode ws` and faster rate limits)
+### API key (WebSocket books, the CF Benchmarks stream, and faster rate limits)
 
 1. In Kalshi, create an API key. Keep the private key file outside the repo.
 2. Export it:
@@ -38,7 +38,7 @@ export KALSHI_KEY_ID="your-key-id"
 export KALSHI_PRIVATE_KEY_PATH="$HOME/.kalshi/kalshi.pem"
 ```
 
-`prlib/auth.py` signs requests when both are set. The client code has no order endpoints, but a Kalshi key itself can trade, so keep it on the recorder machine only and never paste it into an AI tool (plan ground rule 1). `*.pem`, `*.key` and `.env` are git-ignored.
+`prlib/auth.py` signs requests when both are set. A host that injects the PEM as text can set `KALSHI_PRIVATE_KEY` instead of a file path; the recorder's `--books auto` and `--mode ws` accept that. The path is used when it is set. The client code has no order endpoints, but a Kalshi key itself can trade, so keep it on the recorder machine only and never paste it into an AI tool (plan ground rule 1). `*.pem`, `*.key` and `.env` are git-ignored.
 
 ## How to run each tool
 
@@ -67,7 +67,9 @@ python3 -m recorder.record_15m --mode ws --coins BTC,ETH,SOL,XRP,DOGE --5hz --ou
 python3 -m recorder.analyze data/raw/h1
 ```
 
-The kill rule needs 500+ windows, which is about five days of one coin or under two days of three coins. Run the recorder on an always-on machine (a small VPS or a spare laptop) under `tmux` or `systemd`, not on a laptop that sleeps. Use `--mode ws` once the key exists: REST mode only approximates the index from exchange prices, and the analysis reports how far that proxy missed the settlement value.
+The kill rule needs 500+ windows, which is about five days of one coin or under two days of three coins. Run the recorder on an always-on machine, not a laptop that sleeps and not a GitHub Actions cron. Deploy guide: `docs/h1-recorder-host.md` (`Dockerfile`, systemd, and a Fly.io-style example). No host is provisioned by this repo.
+
+`--books auto` uses the order-book WebSocket when a read-only key is set (`KALSHI_KEY_ID` plus `KALSHI_PRIVATE_KEY_PATH` or `KALSHI_PRIVATE_KEY`, or the `KALSHI_MARKET_DATA_*` pair) and otherwise stays on the public book. `--mode ws` is still the full CF Benchmarks stream and still needs the key. Analysis reports `no_ask_share`: the fraction of evaluated seconds where the leading side had no ask, so it could not be bought at any size. The kill rule is unchanged.
 
 ### H4/H5 scanner
 
