@@ -1,6 +1,6 @@
 # Prediction Research Inc: research workspace
 
-Working repo for the month-one plan (3 December 2026). Month one runs on Kalshi only and tests five hypotheses with public market data and paper results: H1 (final minute of 15-minute crypto markets), H2 and H3 (longshot calibration and maker returns), H4 and H5 (sum-to-one and nested-threshold violations). H6 to H8 wait for month two.
+Working repo for the month-one plan (3 December 2026). Month one runs on Kalshi. The hypothesis register is `research/hypotheses.csv` (H1–H19). Status text lives in that file, in `docs/project-status.md`, and in the 6 December audit at `research/hypothesis_audit.md`.
 
 Ground rules from the plan, enforced in code: nothing here holds a key that can place orders (the client has no order methods), paper results before money, quarter Kelly at most.
 
@@ -102,13 +102,31 @@ cd notebooks && jupyter execute --inplace H1_trades_pretest.ipynb H2_H3_calibrat
 
 Plain-English guide to every panel: `docs/dashboard-guide.md`.
 
-`dashboard/` is a static React snapshot of the month-one numbers: gates, hypotheses, H1 final-minute results and recorder, H2/H3 calibration, the H4/H5 scanner, fees and paper status. It reads `dashboard/client/src/data/snapshot.json`, which `export_data.py` builds from the files in `data/` and `research/`. It is a snapshot rather than a live feed because Kalshi's API rejects browser requests from other sites.
+`dashboard/` is a static React snapshot: gates, the H1–H19 register, the 6 December audit, H1 final-minute results and the recorder, H2/H3 calibration, the H4/H5 scanner, market discovery, fees and paper status. It reads `dashboard/client/src/data/snapshot.json`. It is a snapshot rather than a live feed because Kalshi's API rejects browser requests from other sites.
 
-Refresh after new pulls or recorder runs:
+### Regenerating the snapshot
+
+`dashboard/export_data.py` rebuilds the snapshot from the repo. It does not fetch Kalshi, and it does not republish https://prediction-research.pplx.app. Alvaro approves each republish.
+
+Sources, in order:
+
+- `research/hypotheses.csv` for H1–H19, including each status note copied as written
+- `research/hypothesis_audit.md` for the 6 December before/after verdicts on H1–H11, the event-clustered intervals, and the Gate 1 list
+- `docs/project-status.md` for open items
+- `docs/roadmap.md` for the approved roadmap's inherited dispositions (shown separately; they are not a keep or kill)
+- `research/market_discovery.md` and `research/market_survey.csv`
+- scanner files under `data/snapshots/` and `data/flags/`
+- H1, H2/H3, and recorder files when they are present. The full H1 pull lives in gitignored `data/h1`. If that directory is absent, regeneration keeps the last full-pull block already in the snapshot and marks it carried forward, instead of swapping in the one-day sample.
 
 ```bash
 python3 dashboard/export_data.py
 cd dashboard && npm ci && npm run build   # output in dashboard/dist/public
+```
+
+Check that the written snapshot lists H1 through H19:
+
+```bash
+python3 -c "import json; s=json.load(open('dashboard/client/src/data/snapshot.json')); print([h['id'] for h in s['research']['hypotheses']])"
 ```
 
 ## Where things stand
