@@ -109,7 +109,7 @@ cd dashboard && npm ci && npm run build   # output in dashboard/dist/public
 
 ## Where things stand
 
-See the [approved roadmap](docs/roadmap.md) for the research, engineering, and validation sequence.
+See the [approved roadmap](docs/roadmap.md) for the research, engineering, and validation sequence. The [market data architecture](docs/data-architecture.md) includes the E1 Parquet export and DuckDB verification commands.
 
 Start with `docs/project-status.md` for the handoff summary and open items, and `docs/polymarket-plan.md` for the next data work. See `research/hypotheses.csv` for the live status of every hypothesis, and `mechanics/README.md` for the fee findings. First results are in the executed notebooks; all are smoke-test sizes, not the samples the kill rules need.
 
