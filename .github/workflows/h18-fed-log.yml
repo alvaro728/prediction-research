@@ -1,0 +1,88 @@
+name: h18-fed-log
+# Weekday 5:15 PM Eastern during standard time (22:15 UTC). GitHub only
+# runs this schedule after the file is on the default branch. workflow_dispatch
+# can run from a branch that already contains it. Snapshots are committed to
+# data/h18-log and never pushed to main.
+
+on:
+  schedule:
+    - cron: "15 22 * * 1-5"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  log:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          persist-credentials: true
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Continue the log from data/h18-log when that branch exists
+        run: |
+          set -euo pipefail
+          if git ls-remote --exit-code --heads origin data/h18-log >/dev/null; then
+            git fetch origin data/h18-log
+            mkdir -p data/h18
+            git show origin/data/h18-log:data/h18/fed_log.csv > data/h18/fed_log.csv
+          fi
+
+      - name: Append one snapshot
+        run: python h18/log_fed.py
+
+      - name: Commit csv and last_run.json to data/h18-log
+        run: |
+          set -euo pipefail
+          DEST=data/h18-log
+          if [ "$DEST" = "main" ] || [ "$DEST" = "master" ]; then
+            echo "Refusing to push log data to ${DEST}" >&2
+            exit 1
+          fi
+          mkdir -p /tmp/h18-out
+          cp data/h18/fed_log.csv data/h18/last_run.json /tmp/h18-out/
+          # Restore tracked log files so the branch switch is clean. The
+          # snapshot that gets committed is the copy in /tmp/h18-out.
+          git checkout -- data/h18/fed_log.csv data/h18/last_run.json || true
+          rm -f data/h18/fed_log.parquet
+          if git ls-remote --exit-code --heads origin "$DEST" >/dev/null; then
+            git fetch origin "$DEST"
+            git checkout -B "$DEST" "origin/${DEST}"
+          else
+            git checkout -B "$DEST"
+          fi
+          branch="$(git rev-parse --abbrev-ref HEAD)"
+          if [ "$branch" = "main" ] || [ "$branch" = "master" ]; then
+            echo "Refusing to commit on ${branch}" >&2
+            exit 1
+          fi
+          mkdir -p data/h18
+          cp /tmp/h18-out/fed_log.csv /tmp/h18-out/last_run.json data/h18/
+          git add -- data/h18/fed_log.csv data/h18/last_run.json
+          if git diff --cached --quiet; then
+            echo "No log changes to commit"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "H18: append KXFEDDECISION vs derived FedWatch snapshot"
+          git push origin "HEAD:${DEST}"
+
+      - uses: actions/upload-artifact@v5
+        with:
+          name: h18-fed-log-${{ github.run_id }}
+          path: |
+            data/h18/fed_log.csv
+            data/h18/last_run.json
+          if-no-files-found: error
+          retention-days: 90
