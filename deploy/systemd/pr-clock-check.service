@@ -1,0 +1,14 @@
+[Unit]
+Description=Check chrony offset is within 50 ms
+
+[Service]
+Type=oneshot
+User=pr
+Group=pr
+Environment=DATA_DIR=/var/lib/prediction-research/data
+Environment=CLOCK_MAX_OFFSET_MS=50
+ExecStart=/opt/prediction-research/deploy/check_clock.sh
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ReadWritePaths=/var/lib/prediction-research

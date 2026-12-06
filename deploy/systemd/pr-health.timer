@@ -1,0 +1,11 @@
+[Unit]
+Description=Collector health every 15 minutes
+
+[Timer]
+OnBootSec=3min
+OnUnitActiveSec=15min
+AccuracySec=15s
+Persistent=true
+
+[Install]
+WantedBy=timers.target

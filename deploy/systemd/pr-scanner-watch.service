@@ -1,0 +1,36 @@
+[Unit]
+Description=Prediction Research H4/H5 scanner watch (on demand, 48h)
+After=network-online.target
+Wants=network-online.target
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+User=pr
+Group=pr
+WorkingDirectory=/opt/prediction-research
+Environment=PYTHONUNBUFFERED=1
+Environment=PYTHONDONTWRITEBYTECODE=1
+Environment=TZ=UTC
+Environment=PR_RATE_BUDGET=1
+Environment=PR_RATE_ROLE=scanner
+EnvironmentFile=-/etc/prediction-research/scanner.env
+ExecStart=/opt/prediction-research/deploy/run-scanner.sh
+# A finished 48h watch should stay stopped. Crashes still restart.
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=120
+MemoryMax=400M
+MemorySwapMax=512M
+Nice=10
+OOMScoreAdjust=200
+UMask=0027
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=false
+ReadWritePaths=/var/lib/prediction-research
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,15 @@
+[Unit]
+Description=Write Prediction Research collector health JSON
+
+[Service]
+Type=oneshot
+User=pr
+Group=pr
+WorkingDirectory=/opt/prediction-research
+Environment=DATA_DIR=/var/lib/prediction-research/data
+Environment=PYTHONDONTWRITEBYTECODE=1
+ExecStart=/opt/prediction-research/deploy/health.sh
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ReadWritePaths=/var/lib/prediction-research

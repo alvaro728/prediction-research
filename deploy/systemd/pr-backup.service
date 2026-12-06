@@ -1,0 +1,17 @@
+[Unit]
+Description=Off-host backup of collector data
+
+[Service]
+Type=oneshot
+User=pr
+Group=pr
+EnvironmentFile=-/etc/prediction-research/backup.env
+ExecStart=/opt/prediction-research/deploy/backup.sh
+TimeoutStartSec=6h
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=false
+ReadWritePaths=/var/lib/prediction-research
+Nice=15
+MemoryMax=200M

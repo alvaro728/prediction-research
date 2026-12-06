@@ -1,0 +1,14 @@
+[Unit]
+Description=Gzip sealed collector days and cap logs
+
+[Service]
+Type=oneshot
+User=pr
+Group=pr
+EnvironmentFile=-/etc/prediction-research/rotate.env
+ExecStart=/opt/prediction-research/deploy/rotate.sh
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ReadWritePaths=/var/lib/prediction-research
+Nice=10

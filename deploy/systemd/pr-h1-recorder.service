@@ -1,0 +1,36 @@
+[Unit]
+Description=Prediction Research H1 15-minute crypto recorder
+Documentation=file:///opt/prediction-research/recorder_h1/README.md
+After=network-online.target time-sync.target
+Wants=network-online.target
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+User=pr
+Group=pr
+WorkingDirectory=/opt/prediction-research
+Environment=PYTHONUNBUFFERED=1
+Environment=PYTHONDONTWRITEBYTECODE=1
+Environment=TZ=UTC
+Environment=PR_RATE_BUDGET=1
+Environment=PR_RATE_ROLE=h1
+EnvironmentFile=-/etc/prediction-research/h1.env
+ExecStart=/opt/prediction-research/recorder_h1/supervise_h1.sh
+Restart=always
+RestartSec=5
+TimeoutStopSec=30
+MemoryMax=350M
+MemorySwapMax=512M
+Nice=0
+OOMScoreAdjust=-200
+UMask=0027
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=false
+ReadWritePaths=/var/lib/prediction-research
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+
+[Install]
+WantedBy=multi-user.target

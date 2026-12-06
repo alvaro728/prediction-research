@@ -22,6 +22,7 @@ import csv
 import datetime as dt
 import gzip
 import json
+import signal
 import sys
 import time
 from pathlib import Path
@@ -139,12 +140,32 @@ def one_pass(k: Kalshi, args, fees: FeeCache) -> list:
     return hard if args.riskless_only else flags
 
 
+_STOP = False
+
+
+def _request_stop(signum, _frame) -> None:
+    global _STOP
+    _STOP = True
+    print(f"[scan] signal {signum}, stopping after the current step", flush=True)
+
+
+def _sleep(seconds: float) -> bool:
+    """Sleep up to `seconds`. Return True if a stop was requested."""
+    end = time.time() + max(0.0, seconds)
+    while time.time() < end:
+        if _STOP:
+            return True
+        time.sleep(min(0.5, end - time.time()))
+    return _STOP
+
+
 def follow(k: Kalshi, args, fees: FeeCache, flags: list) -> None:
     """Re-check flagged events quickly and log how long each condition lasts."""
     live = {(fl.event_ticker, fl.kind): {"first": time.time(), "last": time.time(), "best": fl.dollars} for fl in flags}
     end = time.time() + args.follow
-    while live and time.time() < end:
-        time.sleep(args.recheck)
+    while live and time.time() < end and not _STOP:
+        if _sleep(args.recheck):
+            break
         for (et, kind) in list(live):
             try:
                 ev = k.get(f"/events/{et}", with_nested_markets="true")
@@ -183,6 +204,8 @@ def main() -> None:
     ap.add_argument("--every", type=int, default=300, help="seconds between full passes (watch)")
     ap.add_argument("--recheck", type=float, default=2.0, help="seconds between re-checks of a flag (watch)")
     ap.add_argument("--follow", type=int, default=120, help="max seconds to follow each batch of flags (watch)")
+    ap.add_argument("--duration", type=float, default=0,
+                    help="stop watch after this many seconds (0 = until signal). The host unit uses 172800 (48h)")
     ap.add_argument("--min-edge", type=float, default=0.0, help="dollars per set after fees")
     ap.add_argument("--min-dollars", type=float, default=1.0, help="ignore flags worth less than this at top of book")
     ap.add_argument("--no-snapshot", action="store_true")
@@ -194,15 +217,27 @@ def main() -> None:
     if args.cmd == "snapshot":
         one_pass(k, args, fees)
         return
-    while True:
+    signal.signal(signal.SIGINT, _request_stop)
+    signal.signal(signal.SIGTERM, _request_stop)
+    deadline = time.time() + args.duration if args.duration else None
+    while not _STOP:
+        if deadline is not None and time.time() >= deadline:
+            print("[scan] duration reached", flush=True)
+            return
         t0 = time.time()
         try:
             flags = one_pass(k, args, fees)
-            if flags:
+            if flags and not _STOP:
                 follow(k, args, fees, flags)
         except KalshiError as e:
             print(f"[warn] {e}", file=sys.stderr)
-        time.sleep(max(5, args.every - (time.time() - t0)))
+        if _STOP:
+            return
+        if deadline is not None and time.time() >= deadline:
+            print("[scan] duration reached", flush=True)
+            return
+        if _sleep(max(5, args.every - (time.time() - t0))):
+            return
 
 
 if __name__ == "__main__":
