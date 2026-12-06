@@ -1,0 +1,11 @@
+[Unit]
+Description=Check collector health once a minute
+
+[Timer]
+OnBootSec=90s
+OnUnitActiveSec=60s
+AccuracySec=5s
+Unit=prediction-health.service
+
+[Install]
+WantedBy=timers.target

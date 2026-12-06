@@ -1,0 +1,27 @@
+[Unit]
+Description=Encrypted off-host backup of the Kalshi capture
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=prediction-collector
+Group=prediction-research
+WorkingDirectory=/opt/prediction-research/current
+EnvironmentFile=/etc/prediction-research/backup.env
+Environment=PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
+Environment=RESTIC_CACHE_DIR=/var/lib/prediction-backup/cache
+LoadCredential=restic-password:/etc/prediction-research/credentials/restic-password
+LoadCredential=s3-key-id:/etc/prediction-research/credentials/s3-key-id
+LoadCredential=s3-secret-key:/etc/prediction-research/credentials/s3-secret-key
+ExecStart=/opt/prediction-research/current/.venv/bin/python -m deploy.backup /var/lib/prediction-research/capture --state /var/lib/prediction-backup
+TimeoutStartSec=30min
+StateDirectory=prediction-backup
+StateDirectoryMode=0700
+UMask=0077
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectHome=yes
+ProtectSystem=strict
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
