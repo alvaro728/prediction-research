@@ -92,6 +92,16 @@ python3 -m prlib.pull trades --markets data/h2/markets.csv.gz --max-trades 2000 
 
 `prlib.pull` switches to Kalshi's historical endpoints automatically for anything settled before the live/historical cutoff ([historical data docs](https://docs.kalshi.com/getting_started/historical_data)).
 
+### H2 spread re-run
+
+The 7-day trade sample prices longshots off trades near expiry and a separate snapshot of the spread. The candle run that followed priced them off the hourly bar's closing bid and ask. This re-run uses the YES bid and ask recorded on the candlestick (the open and the close of the bar), keeps bars 24 to 72 hours before close, and resamples events rather than rows.
+
+```bash
+python3 research/h2_rerun.py --out research/h2_spread_results.json
+```
+
+Public market data only. Nothing in the script places an order. On the live tier from 7 Oct to 6 Dec 2026 (160 events), selling at the bid nets +1.65 cents and the event-clustered 95% interval is −3.21 to +3.79 cents. That interval does not support an edge. The sample, the spread check, and what is still open are in `research/h2_spread_rerun.md`.
+
 ### Notebooks
 
 ```bash
@@ -121,7 +131,7 @@ First numbers (3 December 2026, all calculated here from Kalshi's public API):
 
 - **Fees.** The 15-minute crypto series carry `fee_type: quadratic`, multiplier 1: standard taker fee, no maker fee. The plan's 95/97/98c table reproduces exactly with whole-cent rounding.
 - **H1 pre-test.** Over 472 BTC windows (28 Nov to 3 Dec), takers who bought the leading side at 90c+ in the final minute lost 0.59c per contract after fees (95% CI -1.74 to +0.35). Buys in the last 10 seconds made +0.71c, but only 37 windows had them.
-- **H2.** On a 1,245-market smoke sample, YES contracts under 10c traded at 3.26c and settled YES 1.29% of the time: a 1.97c gap against 0.22c of NO-side fee plus about 2c of half-spread. Inside costs on this sample.
+- **H2.** On a 1,245-market smoke sample, YES contracts under 10c traded at 3.26c and settled YES 1.29% of the time: a 1.97c gap against 0.22c of NO-side fee plus about 2c of half-spread. Inside costs on this sample. The bid/ask re-run (160 events, 7 Oct to 6 Dec 2026) is +1.65c at the bid, with an event-clustered interval of −3.21c to +3.79c, which does not support an edge. See `research/h2_spread_rerun.md`.
 - **H3.** Makers on the NO side of YES longshots earned +2.05c per contract before adverse selection.
 - **H4/H5.** The first full pass (166,345 markets) found two riskless flags, both worth $0 at top of book.
 

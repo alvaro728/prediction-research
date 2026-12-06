@@ -1,0 +1,1131 @@
+{
+ "generated_utc": "2026-12-06T22:21:17Z",
+ "unit": "dollars per contract (0.01 = one cent)",
+ "decision_window_hours_before_close": [
+  24,
+  72
+ ],
+ "price_band": "under 10 cents",
+ "seed": 7,
+ "n_boot": 2000,
+ "fee": "direct-member taker fee on the NO price, 100-contract centicent rounding, via prlib.fees",
+ "kill_rule": "The gap is smaller than the fee plus half the spread. An edge is supported only when the event-clustered 95% interval for the net lies entirely above zero.",
+ "sample": {
+  "cutoff": "2026-10-07T00:00:00Z",
+  "scanned_markets": 6051592,
+  "scanned_pages": 6052,
+  "scan_exhausted": true,
+  "first_close_seen": "2026-12-06T21:49:42Z",
+  "last_close_seen": "2026-10-06T23:56:00Z",
+  "live_markets_kept": 1104,
+  "categories_kept": {
+   "Climate and Weather": 100,
+   "Commodities": 100,
+   "Companies": 4,
+   "Crypto": 100,
+   "Economics": 100,
+   "Elections": 100,
+   "Entertainment": 100,
+   "Financials": 100,
+   "Mentions": 100,
+   "Politics": 100,
+   "Science and Technology": 100,
+   "Sports": 100
+  },
+  "minute_markets": 280,
+  "historical_markets": 60,
+  "hourly_errors": 0,
+  "minute_errors": 0,
+  "historical_errors": 0,
+  "live_close_min": "2026-10-06T18:30:00Z",
+  "live_close_max": "2026-12-06T04:59:00Z",
+  "historical_close_min": "2025-02-01T15:00:00Z",
+  "historical_close_max": "2026-10-06T20:55:12Z"
+ },
+ "verification": {
+  "hourly_close_matches_minute_close": {
+   "checked": 300,
+   "exact_matches": 300,
+   "worst_abs_diff": 0.0
+  },
+  "note": "Compared the hourly candle's closing bid and ask with the 1-minute candle that ends at the same timestamp, on markets in both pulls."
+ },
+ "live_hourly": {
+  "hourly_or_bar_close": {
+   "n_rows": 5286,
+   "n_markets": 316,
+   "n_events": 187,
+   "contracts": 73397471.57,
+   "avg_price": 0.045782401339659676,
+   "yes_rate": 0.023928353694377815,
+   "gap": 0.021854047645281847,
+   "gap_ci95": [
+    -0.04583154742764668,
+    0.047738441457338694
+   ],
+   "avg_fee": 0.0029980862272655263,
+   "avg_half_spread": 0.0018860935659476157,
+   "net": 0.016969867852068703,
+   "net_ci95": [
+    -0.05209718036820937,
+    0.04257336583806647
+   ],
+   "supports_edge": false
+  },
+  "open_and_close_quotes": {
+   "n_rows": 5511,
+   "n_markets": 322,
+   "n_events": 189,
+   "contracts": 75050033.58,
+   "avg_price": 0.044997837126297534,
+   "yes_rate": 0.023401464013042484,
+   "gap": 0.02159637311325505,
+   "gap_ci95": [
+    -0.04174411033556199,
+    0.047492522863968566
+   ],
+   "avg_fee": 0.002947455451400212,
+   "avg_half_spread": 0.002071955658710578,
+   "net": 0.01657696200314425,
+   "net_ci95": [
+    -0.0473125070028295,
+    0.04218618308944525
+   ],
+   "supports_edge": false
+  },
+  "wider_of_open_and_close": {
+   "n_rows": 5511,
+   "n_markets": 322,
+   "n_events": 189,
+   "contracts": 75050033.58,
+   "avg_price": 0.044997837126297534,
+   "yes_rate": 0.023401464013042484,
+   "gap": 0.02159637311325505,
+   "gap_ci95": [
+    -0.04174411033556199,
+    0.047492522863968566
+   ],
+   "avg_fee": 0.002947455451400212,
+   "avg_half_spread": 0.0024450598259146013,
+   "net": 0.016203857835940232,
+   "net_ci95": [
+    -0.047857593083405175,
+    0.041827160511234106
+   ],
+   "supports_edge": false
+  },
+  "same_bars_close_vs_both_quotes": {
+   "close_only": {
+    "n_rows": 5286,
+    "n_markets": 316,
+    "n_events": 187,
+    "contracts": 73397471.57,
+    "avg_price": 0.045782401339659676,
+    "yes_rate": 0.023928353694377815,
+    "gap": 0.021854047645281847,
+    "gap_ci95": [
+     -0.04583154742764668,
+     0.047738441457338694
+    ],
+    "avg_fee": 0.0029980862272655263,
+    "avg_half_spread": 0.0018860935659476157,
+    "net": 0.016969867852068703,
+    "net_ci95": [
+     -0.05209718036820937,
+     0.04257336583806647
+    ],
+    "supports_edge": false
+   },
+   "open_and_close": {
+    "n_rows": 5286,
+    "n_markets": 316,
+    "n_events": 187,
+    "contracts": 73397471.57,
+    "avg_price": 0.045782401339659676,
+    "yes_rate": 0.023928353694377815,
+    "gap": 0.021854047645281847,
+    "gap_ci95": [
+     -0.04583154742764668,
+     0.047738441457338694
+    ],
+    "avg_fee": 0.0029980862272655263,
+    "avg_half_spread": 0.0019984823080398096,
+    "net": 0.016857479109976512,
+    "net_ci95": [
+     -0.052136495226349125,
+     0.04241988833072709
+    ],
+    "supports_edge": false
+   }
+  },
+  "sell_at_observed_bid": {
+   "n_rows": 5477,
+   "n_markets": 311,
+   "n_events": 184,
+   "contracts": 70000301.66,
+   "avg_price": 0.038977828517260706,
+   "yes_rate": 0.025080705773632805,
+   "gap": 0.013897122743627904,
+   "gap_ci95": [
+    -0.048418735823751495,
+    0.03983650966798766
+   ],
+   "avg_fee": 0.002572243598130089,
+   "avg_half_spread": 0.0,
+   "net": 0.011324879145497808,
+   "net_ci95": [
+    -0.05046977234653553,
+    0.036850435145294035
+   ],
+   "supports_edge": false
+  },
+  "sell_at_worse_bid": {
+   "n_rows": 5495,
+   "n_markets": 315,
+   "n_events": 186,
+   "contracts": 74872321.92,
+   "avg_price": 0.03883793549914258,
+   "yes_rate": 0.023450037810714655,
+   "gap": 0.015387897688427925,
+   "gap_ci95": [
+    -0.043333447494626594,
+    0.04056079898008709
+   ],
+   "avg_fee": 0.0025630249035886988,
+   "avg_half_spread": 0.0,
+   "net": 0.012824872784839233,
+   "net_ci95": [
+    -0.04528693742822406,
+    0.03759794316202368
+   ],
+   "supports_edge": false
+  },
+  "one_sided_books": {
+   "sub10_contracts": 78376465.35,
+   "one_sided_contracts": 3326431.77,
+   "one_sided_share": 0.042441717104049016
+  },
+  "flat_fee_volume_share": 0.0,
+  "open_and_close_cent_rounding": {
+   "n_rows": 5511,
+   "n_markets": 322,
+   "n_events": 189,
+   "contracts": 75050033.58,
+   "avg_price": 0.044997837126297534,
+   "yes_rate": 0.023401464013042484,
+   "gap": 0.02159637311325505,
+   "gap_ci95": [
+    -0.04174411033556199,
+    0.047492522863968566
+   ],
+   "avg_fee": 0.002992727798443712,
+   "avg_half_spread": 0.002071955658710578,
+   "net": 0.01653168965610076,
+   "net_ci95": [
+    -0.047355423650057425,
+    0.042145108183112866
+   ],
+   "supports_edge": false
+  }
+ },
+ "live_minute": {
+  "hourly_or_bar_close": {
+   "n_rows": 36669,
+   "n_markets": 239,
+   "n_events": 158,
+   "contracts": 71534647.22,
+   "avg_price": 0.042256552055461444,
+   "yes_rate": 0.020082655969237057,
+   "gap": 0.022173896086224394,
+   "gap_ci95": [
+    -0.02399767089179038,
+    0.044009804323355675
+   ],
+   "avg_fee": 0.002784121745418178,
+   "avg_half_spread": 0.002108641897975659,
+   "net": 0.01728113244283055,
+   "net_ci95": [
+    -0.029516543292343562,
+    0.03865527808857858
+   ],
+   "supports_edge": false
+  },
+  "open_and_close_quotes": {
+   "n_rows": 37016,
+   "n_markets": 244,
+   "n_events": 161,
+   "contracts": 72954266.24,
+   "avg_price": 0.04159221541058158,
+   "yes_rate": 0.01969372175265949,
+   "gap": 0.021898493657922107,
+   "gap_ci95": [
+    -0.025226414592114152,
+    0.042797484366017643
+   ],
+   "avg_fee": 0.002740876098063816,
+   "avg_half_spread": 0.0020355994205528177,
+   "net": 0.017122018139305452,
+   "net_ci95": [
+    -0.031201798993578105,
+    0.037817946644772345
+   ],
+   "supports_edge": false
+  },
+  "wider_of_open_and_close": {
+   "n_rows": 37016,
+   "n_markets": 244,
+   "n_events": 161,
+   "contracts": 72954266.24,
+   "avg_price": 0.04159221541058158,
+   "yes_rate": 0.01969372175265949,
+   "gap": 0.021898493657922107,
+   "gap_ci95": [
+    -0.025226414592114152,
+    0.042797484366017643
+   ],
+   "avg_fee": 0.002740876098063816,
+   "avg_half_spread": 0.002339226210343693,
+   "net": 0.01681839134951458,
+   "net_ci95": [
+    -0.031596555676009004,
+    0.0375353674808127
+   ],
+   "supports_edge": false
+  },
+  "same_bars_close_vs_both_quotes": {
+   "close_only": {
+    "n_rows": 36669,
+    "n_markets": 239,
+    "n_events": 158,
+    "contracts": 71534647.22,
+    "avg_price": 0.042256552055461444,
+    "yes_rate": 0.020082655969237057,
+    "gap": 0.022173896086224394,
+    "gap_ci95": [
+     -0.02399767089179038,
+     0.044009804323355675
+    ],
+    "avg_fee": 0.002784121745418178,
+    "avg_half_spread": 0.002108641897975659,
+    "net": 0.01728113244283055,
+    "net_ci95": [
+     -0.029516543292343562,
+     0.03865527808857858
+    ],
+    "supports_edge": false
+   },
+   "open_and_close": {
+    "n_rows": 36669,
+    "n_markets": 239,
+    "n_events": 158,
+    "contracts": 71534647.22,
+    "avg_price": 0.042256552055461444,
+    "yes_rate": 0.020082655969237057,
+    "gap": 0.022173896086224394,
+    "gap_ci95": [
+     -0.02399767089179038,
+     0.044009804323355675
+    ],
+    "avg_fee": 0.002784121745418178,
+    "avg_half_spread": 0.001992189575797002,
+    "net": 0.017397584765009206,
+    "net_ci95": [
+     -0.029306464027162235,
+     0.03877516643792586
+    ],
+    "supports_edge": false
+   }
+  },
+  "sell_at_observed_bid": {
+   "n_rows": 36980,
+   "n_markets": 243,
+   "n_events": 160,
+   "contracts": 72917100.11,
+   "avg_price": 0.03875947285597559,
+   "yes_rate": 0.01965839683472843,
+   "gap": 0.01910107602124717,
+   "gap_ci95": [
+    -0.029871206856311245,
+    0.04085345853585337
+   ],
+   "avg_fee": 0.002559924936291737,
+   "avg_half_spread": 0.0,
+   "net": 0.016541151084955453,
+   "net_ci95": [
+    -0.0320893137228795,
+    0.03793552831539591
+   ],
+   "supports_edge": false
+  },
+  "sell_at_worse_bid": {
+   "n_rows": 37001,
+   "n_markets": 244,
+   "n_events": 161,
+   "contracts": 72944196.72,
+   "avg_price": 0.03794646100120904,
+   "yes_rate": 0.019696066097141335,
+   "gap": 0.01825039490406772,
+   "gap_ci95": [
+    -0.03050000678599552,
+    0.03939488186546939
+   ],
+   "avg_fee": 0.002507869596678863,
+   "avg_half_spread": 0.0,
+   "net": 0.015742525307388868,
+   "net_ci95": [
+    -0.0327046360897463,
+    0.03646964102577819
+   ],
+   "supports_edge": false
+  },
+  "one_sided_books": {
+   "sub10_contracts": 76399238.75,
+   "one_sided_contracts": 3444972.51,
+   "one_sided_share": 0.04509171251395486
+  },
+  "flat_fee_volume_share": 0.0,
+  "open_and_close_cent_rounding": {
+   "n_rows": 37016,
+   "n_markets": 244,
+   "n_events": 161,
+   "contracts": 72954266.24,
+   "avg_price": 0.04159221541058158,
+   "yes_rate": 0.01969372175265949,
+   "gap": 0.021898493657922107,
+   "gap_ci95": [
+    -0.025226414592114152,
+    0.042797484366017643
+   ],
+   "avg_fee": 0.0027886939807428594,
+   "avg_half_spread": 0.0020355994205528177,
+   "net": 0.01707420025662641,
+   "net_ci95": [
+    -0.031249504817363147,
+    0.03777141218522897
+   ],
+   "supports_edge": false
+  }
+ },
+ "historical_hourly": {
+  "hourly_or_bar_close": {
+   "n_rows": 155,
+   "n_markets": 24,
+   "n_events": 7,
+   "contracts": 152656.0,
+   "avg_price": 0.0265153548304685,
+   "yes_rate": 0.0002816790692799497,
+   "gap": 0.02623367576118855,
+   "gap_ci95": [
+    0.013622106390531007,
+    0.04051747486882372
+   ],
+   "avg_fee": 0.0017722251651425428,
+   "avg_half_spread": 0.007591702258673095,
+   "net": 0.01686974833737292,
+   "net_ci95": [
+    0.007332387230516413,
+    0.027773953675001316
+   ],
+   "supports_edge": true
+  },
+  "open_and_close_quotes": {
+   "n_rows": 169,
+   "n_markets": 25,
+   "n_events": 7,
+   "contracts": 187878.75,
+   "avg_price": 0.023526722782645722,
+   "yes_rate": 0.00022887101388528505,
+   "gap": 0.02329785176876044,
+   "gap_ci95": [
+    0.012870793949979394,
+    0.03704106840672111
+   ],
+   "avg_fee": 0.0015772363146444185,
+   "avg_half_spread": 0.006848988776005802,
+   "net": 0.014871626678110216,
+   "net_ci95": [
+    0.00672882334452295,
+    0.025700696328865503
+   ],
+   "supports_edge": true
+  },
+  "wider_of_open_and_close": {
+   "n_rows": 169,
+   "n_markets": 25,
+   "n_events": 7,
+   "contracts": 187878.75,
+   "avg_price": 0.023526722782645722,
+   "yes_rate": 0.00022887101388528505,
+   "gap": 0.02329785176876044,
+   "gap_ci95": [
+    0.012870793949979394,
+    0.03704106840672111
+   ],
+   "avg_fee": 0.0015772363146444185,
+   "avg_half_spread": 0.007748757110636513,
+   "net": 0.013971858343479504,
+   "net_ci95": [
+    0.006585004462057336,
+    0.02384251473135093
+   ],
+   "supports_edge": true
+  },
+  "same_bars_close_vs_both_quotes": {
+   "close_only": {
+    "n_rows": 155,
+    "n_markets": 24,
+    "n_events": 7,
+    "contracts": 152656.0,
+    "avg_price": 0.0265153548304685,
+    "yes_rate": 0.0002816790692799497,
+    "gap": 0.02623367576118855,
+    "gap_ci95": [
+     0.013622106390531007,
+     0.04051747486882372
+    ],
+    "avg_fee": 0.0017722251651425428,
+    "avg_half_spread": 0.007591702258673095,
+    "net": 0.01686974833737292,
+    "net_ci95": [
+     0.007332387230516413,
+     0.027773953675001316
+    ],
+    "supports_edge": true
+   },
+   "open_and_close": {
+    "n_rows": 155,
+    "n_markets": 24,
+    "n_events": 7,
+    "contracts": 152656.0,
+    "avg_price": 0.0265153548304685,
+    "yes_rate": 0.0002816790692799497,
+    "gap": 0.02623367576118855,
+    "gap_ci95": [
+     0.013622106390531007,
+     0.04051747486882372
+    ],
+    "avg_fee": 0.0017722251651425428,
+    "avg_half_spread": 0.0072659738234985855,
+    "net": 0.01719547677254743,
+    "net_ci95": [
+     0.007399244426079228,
+     0.028383724796190297
+    ],
+    "supports_edge": true
+   }
+  },
+  "sell_at_observed_bid": {
+   "n_rows": 167,
+   "n_markets": 24,
+   "n_events": 6,
+   "contracts": 187842.95,
+   "avg_price": 0.019893561882412942,
+   "yes_rate": 0.00022359103708709854,
+   "gap": 0.01966997084532584,
+   "gap_ci95": [
+    0.012189284029233017,
+    0.029869800866272056
+   ],
+   "avg_fee": 0.0013410336959678284,
+   "avg_half_spread": 0.0,
+   "net": 0.01832893714935801,
+   "net_ci95": [
+    0.011350828464142239,
+    0.027849548162753073
+   ],
+   "supports_edge": true
+  },
+  "sell_at_worse_bid": {
+   "n_rows": 168,
+   "n_markets": 24,
+   "n_events": 6,
+   "contracts": 187877.75,
+   "avg_price": 0.01733066049598742,
+   "yes_rate": 0.00022354962202815394,
+   "gap": 0.01710711087395926,
+   "gap_ci95": [
+    0.011863091201965928,
+    0.02417110683055821
+   ],
+   "avg_fee": 0.0011766472391222485,
+   "avg_half_spread": 0.0,
+   "net": 0.01593046363483701,
+   "net_ci95": [
+    0.011045631183045067,
+    0.022541678246806734
+   ],
+   "supports_edge": true
+  },
+  "one_sided_books": {
+   "sub10_contracts": 274768.86,
+   "one_sided_contracts": 86890.11,
+   "one_sided_share": 0.3162298304109134
+  },
+  "flat_fee_volume_share": 0.0,
+  "open_and_close_cent_rounding": {
+   "n_rows": 169,
+   "n_markets": 25,
+   "n_events": 7,
+   "contracts": 187878.75,
+   "avg_price": 0.023526722782645722,
+   "yes_rate": 0.00022887101388528505,
+   "gap": 0.02329785176876044,
+   "gap_ci95": [
+    0.012870793949979394,
+    0.03704106840672111
+   ],
+   "avg_fee": 0.0016073933427809158,
+   "avg_half_spread": 0.006848988776005802,
+   "net": 0.014841469649973722,
+   "net_ci95": [
+    0.006711685526537247,
+    0.025657926358416204
+   ],
+   "supports_edge": true
+  }
+ },
+ "historical_minute": {
+  "hourly_or_bar_close": {
+   "n_rows": 679,
+   "n_markets": 24,
+   "n_events": 7,
+   "contracts": 155192.61,
+   "avg_price": 0.02769294706751823,
+   "yes_rate": 0.00016753375047948483,
+   "gap": 0.027525413317038727,
+   "gap_ci95": [
+    0.013719031394572359,
+    0.045000082646278694
+   ],
+   "avg_fee": 0.0018453676972763075,
+   "avg_half_spread": 0.007341947209986353,
+   "net": 0.01833809840977608,
+   "net_ci95": [
+    0.007364966955752066,
+    0.032586184580493976
+   ],
+   "supports_edge": true
+  },
+  "open_and_close_quotes": {
+   "n_rows": 695,
+   "n_markets": 25,
+   "n_events": 7,
+   "contracts": 192565.3,
+   "avg_price": 0.024259135129745597,
+   "yes_rate": 0.0001350191337691682,
+   "gap": 0.02412411599597641,
+   "gap_ci95": [
+    0.013149019535608484,
+    0.038628559117138625
+   ],
+   "avg_fee": 0.001621718469111517,
+   "avg_half_spread": 0.00652151724635747,
+   "net": 0.01598088028050744,
+   "net_ci95": [
+    0.006875783397893558,
+    0.027526742579226
+   ],
+   "supports_edge": true
+  },
+  "wider_of_open_and_close": {
+   "n_rows": 695,
+   "n_markets": 25,
+   "n_events": 7,
+   "contracts": 192565.3,
+   "avg_price": 0.024259135129745597,
+   "yes_rate": 0.0001350191337691682,
+   "gap": 0.02412411599597641,
+   "gap_ci95": [
+    0.013149019535608484,
+    0.038628559117138625
+   ],
+   "avg_fee": 0.001621718469111517,
+   "avg_half_spread": 0.0070837069295454575,
+   "net": 0.015418690597319457,
+   "net_ci95": [
+    0.006757876315496635,
+    0.02649214676005229
+   ],
+   "supports_edge": true
+  },
+  "same_bars_close_vs_both_quotes": {
+   "close_only": {
+    "n_rows": 679,
+    "n_markets": 24,
+    "n_events": 7,
+    "contracts": 155192.61,
+    "avg_price": 0.02769294706751823,
+    "yes_rate": 0.00016753375047948483,
+    "gap": 0.027525413317038727,
+    "gap_ci95": [
+     0.013719031394572359,
+     0.045000082646278694
+    ],
+    "avg_fee": 0.0018453676972763075,
+    "avg_half_spread": 0.007341947209986353,
+    "net": 0.01833809840977608,
+    "net_ci95": [
+     0.007364966955752066,
+     0.032586184580493976
+    ],
+    "supports_edge": true
+   },
+   "open_and_close": {
+    "n_rows": 679,
+    "n_markets": 24,
+    "n_events": 7,
+    "contracts": 155192.61,
+    "avg_price": 0.02769294706751823,
+    "yes_rate": 0.00016753375047948483,
+    "gap": 0.027525413317038727,
+    "gap_ci95": [
+     0.013719031394572359,
+     0.045000082646278694
+    ],
+    "avg_fee": 0.0018453676972763075,
+    "avg_half_spread": 0.006885988160132109,
+    "net": 0.01879405745963032,
+    "net_ci95": [
+     0.007408900635139516,
+     0.03321175121645899
+    ],
+    "supports_edge": true
+   }
+  },
+  "sell_at_observed_bid": {
+   "n_rows": 692,
+   "n_markets": 25,
+   "n_events": 7,
+   "contracts": 192403.6,
+   "avg_price": 0.019142098952410456,
+   "yes_rate": 0.00013513260666640336,
+   "gap": 0.01900696634574405,
+   "gap_ci95": [
+    0.011627293287105654,
+    0.0286608694598754
+   ],
+   "avg_fee": 0.0012923380768343213,
+   "avg_half_spread": 0.0,
+   "net": 0.017714628268909727,
+   "net_ci95": [
+    0.010819770874039944,
+    0.02671725497623242
+   ],
+   "supports_edge": true
+  },
+  "sell_at_worse_bid": {
+   "n_rows": 692,
+   "n_markets": 25,
+   "n_events": 7,
+   "contracts": 192403.6,
+   "avg_price": 0.018186639439178896,
+   "yes_rate": 0.00013513260666640336,
+   "gap": 0.018051506832512495,
+   "gap_ci95": [
+    0.011482630515496873,
+    0.026771506648400754
+   ],
+   "avg_fee": 0.0012307080544750723,
+   "avg_half_spread": 0.0,
+   "net": 0.016820798778037414,
+   "net_ci95": [
+    0.010684556386348437,
+    0.024972135717154554
+   ],
+   "supports_edge": true
+  },
+  "one_sided_books": {
+   "sub10_contracts": 277492.9,
+   "one_sided_contracts": 84927.6,
+   "one_sided_share": 0.3060532359566677
+  },
+  "flat_fee_volume_share": 0.0,
+  "open_and_close_cent_rounding": {
+   "n_rows": 695,
+   "n_markets": 25,
+   "n_events": 7,
+   "contracts": 192565.3,
+   "avg_price": 0.024259135129745597,
+   "yes_rate": 0.0001350191337691682,
+   "gap": 0.02412411599597641,
+   "gap_ci95": [
+    0.013149019535608484,
+    0.038628559117138625
+   ],
+   "avg_fee": 0.0016446828790026033,
+   "avg_half_spread": 0.00652151724635747,
+   "net": 0.01595791587061636,
+   "net_ci95": [
+    0.006864401229578322,
+    0.027494502257383282
+   ],
+   "supports_edge": true
+  }
+ },
+ "live_minute_by_category": [
+  {
+   "n_rows": 15736,
+   "n_markets": 24,
+   "n_events": 22,
+   "contracts": 60909652.5,
+   "avg_price": 0.03927258108860496,
+   "yes_rate": 0.0,
+   "gap": 0.03927258108860496,
+   "gap_ci95": [
+    0.024389217075027062,
+    0.051243152115900206
+   ],
+   "avg_fee": 0.002592620454493481,
+   "avg_half_spread": 0.0,
+   "net": 0.036679960634111504,
+   "net_ci95": [
+    0.02277394706709804,
+    0.04787860457054432
+   ],
+   "supports_edge": true,
+   "category": "Elections"
+  },
+  {
+   "n_rows": 8918,
+   "n_markets": 29,
+   "n_events": 16,
+   "contracts": 3934307.52,
+   "avg_price": 0.024846548802570475,
+   "yes_rate": 0.004387272706125423,
+   "gap": 0.020459276096444986,
+   "gap_ci95": [
+    -0.013498697739698376,
+    0.027545622120492864
+   ],
+   "avg_fee": 0.0016777534262293762,
+   "avg_half_spread": 0.0,
+   "net": 0.018781522670215923,
+   "net_ci95": [
+    -0.015356981268351538,
+    0.02569397521626739
+   ],
+   "supports_edge": false,
+   "category": "Entertainment"
+  },
+  {
+   "n_rows": 3564,
+   "n_markets": 27,
+   "n_events": 14,
+   "contracts": 3512086.64,
+   "avg_price": 0.04223578762567201,
+   "yes_rate": 0.03074965143798389,
+   "gap": 0.011486136187688187,
+   "gap_ci95": [
+    -0.0956656786310424,
+    0.05177395601122205
+   ],
+   "avg_fee": 0.0027892677426887176,
+   "avg_half_spread": 0.0,
+   "net": 0.008696868444999355,
+   "net_ci95": [
+    -0.09748856709058892,
+    0.04836939222599025
+   ],
+   "supports_edge": false,
+   "category": "Economics"
+  },
+  {
+   "n_rows": 1809,
+   "n_markets": 19,
+   "n_events": 9,
+   "contracts": 2075600.98,
+   "avg_price": 0.05667123478135957,
+   "yes_rate": 0.50972229739456,
+   "gap": -0.4530510626131997,
+   "gap_ci95": [
+    -0.6649475745513087,
+    0.025984742097265652
+   ],
+   "avg_fee": 0.003688244850130106,
+   "avg_half_spread": 0.0,
+   "net": -0.45673930746333063,
+   "net_ci95": [
+    -0.669072850993162,
+    0.023272680013775613
+   ],
+   "supports_edge": false,
+   "category": "Financials"
+  },
+  {
+   "n_rows": 1549,
+   "n_markets": 27,
+   "n_events": 20,
+   "contracts": 883088.94,
+   "avg_price": 0.029823483991318022,
+   "yes_rate": 0.24939758615932842,
+   "gap": -0.2195741021680105,
+   "gap_ci95": [
+    -0.5422186155312465,
+    0.03412370208385928
+   ],
+   "avg_fee": 0.0019940205269924453,
+   "avg_half_spread": 0.0,
+   "net": -0.22156812269500292,
+   "net_ci95": [
+    -0.5446341692142403,
+    0.03184887027618788
+   ],
+   "supports_edge": false,
+   "category": "Politics"
+  },
+  {
+   "n_rows": 2833,
+   "n_markets": 30,
+   "n_events": 17,
+   "contracts": 766653.27,
+   "avg_price": 0.017953369324310065,
+   "yes_rate": 0.0,
+   "gap": 0.017953369324310065,
+   "gap_ci95": [
+    0.01376259632868423,
+    0.02255585406349986
+   ],
+   "avg_fee": 0.0012191047289995907,
+   "avg_half_spread": 0.0,
+   "net": 0.016734264595310473,
+   "net_ci95": [
+    0.01281889259560274,
+    0.02103596792136607
+   ],
+   "supports_edge": true,
+   "category": "Mentions"
+  },
+  {
+   "n_rows": 837,
+   "n_markets": 27,
+   "n_events": 19,
+   "contracts": 388225.64,
+   "avg_price": 0.0229380026265138,
+   "yes_rate": 0.03108795184161459,
+   "gap": -0.00814994921510079,
+   "gap_ci95": [
+    -0.06572837750463222,
+    0.026969818287984726
+   ],
+   "avg_fee": 0.0015377279041126704,
+   "avg_half_spread": 0.0,
+   "net": -0.009687677119213468,
+   "net_ci95": [
+    -0.06722823942299529,
+    0.025164397659170504
+   ],
+   "supports_edge": false,
+   "category": "Science and Technology"
+  },
+  {
+   "n_rows": 455,
+   "n_markets": 11,
+   "n_events": 8,
+   "contracts": 225355.91,
+   "avg_price": 0.050733489084000494,
+   "yes_rate": 0.0010648933058822374,
+   "gap": 0.04966859577811827,
+   "gap_ci95": [
+    0.016464268901137894,
+    0.07219982686289556
+   ],
+   "avg_fee": 0.0033125617776786943,
+   "avg_half_spread": 0.0,
+   "net": 0.04635603400043957,
+   "net_ci95": [
+    0.015107270546762764,
+    0.06756958375909679
+   ],
+   "supports_edge": true,
+   "category": "Crypto"
+  },
+  {
+   "n_rows": 687,
+   "n_markets": 24,
+   "n_events": 19,
+   "contracts": 107524.04,
+   "avg_price": 0.03217658534779757,
+   "yes_rate": 0.14310874107780922,
+   "gap": -0.11093215573001156,
+   "gap_ci95": [
+    -0.314140597802647,
+    0.024791074776089446
+   ],
+   "avg_fee": 0.0021297726269399846,
+   "avg_half_spread": 0.0,
+   "net": -0.11306192835695161,
+   "net_ci95": [
+    -0.31634891744194854,
+    0.022616424088193008
+   ],
+   "supports_edge": false,
+   "category": "Climate and Weather"
+  },
+  {
+   "n_rows": 446,
+   "n_markets": 1,
+   "n_events": 1,
+   "contracts": 82864.46,
+   "avg_price": 0.07,
+   "yes_rate": 0.0,
+   "gap": 0.06999999999999992,
+   "gap_ci95": [
+    0.06999999999999992,
+    0.06999999999999992
+   ],
+   "avg_fee": 0.004557,
+   "avg_half_spread": 0.0,
+   "net": 0.06544299999999997,
+   "net_ci95": [
+    0.06544299999999997,
+    0.06544299999999997
+   ],
+   "supports_edge": false,
+   "category": "Sports"
+  },
+  {
+   "n_rows": 140,
+   "n_markets": 21,
+   "n_events": 13,
+   "contracts": 30236.76,
+   "avg_price": 0.023338552146460134,
+   "yes_rate": 0.07473915856063942,
+   "gap": -0.051400606414179296,
+   "gap_ci95": [
+    -0.5579198154604391,
+    0.04728915810448235
+   ],
+   "avg_fee": 0.0015508746449685747,
+   "avg_half_spread": 0.0,
+   "net": -0.05295148105914789,
+   "net_ci95": [
+    -0.5623578566516905,
+    0.04370512453755209
+   ],
+   "supports_edge": false,
+   "category": "Commodities"
+  },
+  {
+   "n_rows": 6,
+   "n_markets": 3,
+   "n_events": 2,
+   "contracts": 1503.45,
+   "avg_price": 0.018327513385879145,
+   "yes_rate": 0.0,
+   "gap": 0.018327513385879145,
+   "gap_ci95": [
+    0.010000000000000002,
+    0.020007993605115907
+   ],
+   "avg_fee": 0.0012584288469852673,
+   "avg_half_spread": 0.0,
+   "net": 0.017069084538893876,
+   "net_ci95": [
+    0.009307000000000001,
+    0.018635462030375697
+   ],
+   "supports_edge": true,
+   "category": "Companies"
+  }
+ ],
+ "live_minute_concentration": {
+  "event": {
+   "top_share": 0.21296445753566617,
+   "top": [
+    {
+     "label": "KXBALANCEPOWERCOMBO-27FEB",
+     "share": 0.21296445753566617
+    },
+    {
+     "label": "CONTROLH-2026",
+     "share": 0.19741088000324744
+    },
+    {
+     "label": "KXMAYORLA-26",
+     "share": 0.16437074433732576
+    },
+    {
+     "label": "SENATEAK-26",
+     "share": 0.05308373350230312
+    },
+    {
+     "label": "KXFEATURE-26GTA6",
+     "share": 0.03514890068493703
+    }
+   ]
+  },
+  "category": {
+   "top_share": 0.8353274116512301,
+   "top": [
+    {
+     "label": "Elections",
+     "share": 0.8353274116512301
+    },
+    {
+     "label": "Entertainment",
+     "share": 0.0539558966835611
+    },
+    {
+     "label": "Economics",
+     "share": 0.04816547332109787
+    },
+    {
+     "label": "Financials",
+     "share": 0.02846521566091947
+    },
+    {
+     "label": "Politics",
+     "share": 0.012110862042892644
+    }
+   ]
+  },
+  "series": {
+   "top_share": 0.21296445753566617,
+   "top": [
+    {
+     "label": "KXBALANCEPOWERCOMBO",
+     "share": 0.21296445753566617
+    },
+    {
+     "label": "CONTROLH",
+     "share": 0.19741088000324744
+    },
+    {
+     "label": "KXMAYORLA",
+     "share": 0.16437074433732576
+    },
+    {
+     "label": "SENATEAK",
+     "share": 0.05308373350230312
+    },
+    {
+     "label": "KXFEATURE",
+     "share": 0.03514890068493703
+    }
+   ]
+  }
+ },
+ "headline": {
+  "which": "live_minute.sell_at_observed_bid",
+  "why": "A taker selling a sub-10c YES hits the bid. The hourly close spread is the comparison, not the cost.",
+  "n_rows": 36980,
+  "n_markets": 243,
+  "n_events": 160,
+  "contracts": 72917100.11,
+  "avg_price": 0.03875947285597559,
+  "yes_rate": 0.01965839683472843,
+  "gap": 0.01910107602124717,
+  "gap_ci95": [
+   -0.029871206856311245,
+   0.04085345853585337
+  ],
+  "avg_fee": 0.002559924936291737,
+  "avg_half_spread": 0.0,
+  "net": 0.016541151084955453,
+  "net_ci95": [
+   -0.0320893137228795,
+   0.03793552831539591
+  ],
+  "supports_edge": false
+ }
+}

@@ -23,7 +23,7 @@ Paper trading until a hypothesis passes its kill rule. Quarter Kelly and a cap o
 ## Results so far (smoke-test samples, nothing final)
 
 - H1: 472 BTC windows, final-minute 90 cent+ taker −0.59 cents (CI −1.74 to +0.35). Last 10 seconds +0.71 cents but only 37 windows. Recorder: 13 of 500 windows.
-- H2: longshot gap 1.97 cents vs 2.22 cents cost, inside costs.
+- H2: longshot gap 1.97 cents vs 2.22 cents cost, inside costs, on the 7-day trade sample. Bid/ask re-run (6 Dec, `research/h2_spread_rerun.md`): selling at the 1-minute bid is +1.65 cents, and the event-clustered 95% interval is −3.21 to +3.79 cents. The interval does not support an edge.
 - H3: maker on NO vs YES longshots +2.05 cents (CI 0.82 to 2.98). The only promising idea so far.
 - Polymarket cross-check (Jan-Feb 2026, 51M longshot fills): H2 gap +0.06c (about zero); H3 maker +0.22c (CI -0.16 to +0.53), +0.66c in the 2-5c band, about a third of Kalshi, spread over 141k maker wallets. Makers also earn buying longshots, so it looks like spread capture. Finance longshots are the exception (maker +1.00c), now H11.
 - H4/H5: 166,345 markets scanned, 2 riskless flags worth $0, 130 conditional flags that are not true arbitrage.
