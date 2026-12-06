@@ -27,7 +27,6 @@ from __future__ import annotations
 import argparse
 import bisect
 import datetime as dt
-import gzip
 import json
 import math
 import sys
@@ -40,25 +39,13 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from prlib.book import Book, LiveBook, walk  # noqa: E402
 from prlib.fees import DIRECT, fee_per_contract  # noqa: E402
 from recorder.h1_model import WINDOW, fair_yes, sigma_per_second  # noqa: E402
+from recorder.records import paths_for, read_records  # noqa: E402
 
 CFB_TO_COIN = {"BRTI": "BTC", "ETHUSD_RTI": "ETH", "SOLUSD_RTI": "SOL", "XRPUSD_RTI": "XRP", "DOGEUSD_RTI": "DOGE"}
 
 
 def ts(s: str) -> float:
     return dt.datetime.fromisoformat(s.replace("Z", "+00:00")).timestamp()
-
-
-def read_lines(paths):
-    for p in paths:
-        op = gzip.open if str(p).endswith(".gz") else open
-        with op(p, "rt") as fh:
-            for line in fh:
-                line = line.strip()
-                if line:
-                    try:
-                        yield json.loads(line)
-                    except json.JSONDecodeError:
-                        continue  # partial last line from a killed process
 
 
 class Series1s:
@@ -95,7 +82,7 @@ def load(paths):
     live: dict[str, LiveBook] = {}
     mode = None
     ws_samples = defaultdict(dict)      # ticker -> {second: Book}
-    for r in read_lines(paths):
+    for r in read_records(paths):
         k = r.get("kind")
         if k == "market":
             markets[r["ticker"]] = r
@@ -103,7 +90,8 @@ def load(paths):
             results[r["ticker"]] = r
         elif k == "spot" and r.get("proxy"):
             mode = mode or "rest"
-            spot[r["coin"]].add(float(r["t"]), float(r["proxy"]))
+            available = r["recv_ts"] if r.get("benchmark") == "spot_proxy" else r["t"]
+            spot[r["coin"]].add(float(available), float(r["proxy"]))
         elif k == "book":
             books[r["ticker"]].append((r["recv_ts"], Book.from_api({"yes": r["yes"], "no": r["no"]})))
         elif k == "ws":
@@ -141,11 +129,14 @@ def panel(paths, size=100, window=60, precision=DIRECT, sigma_lookback=900) -> p
     for ticker, res in results.items():
         meta = markets.get(ticker) or {}
         coin = res.get("coin") or meta.get("coin")
-        if not coin or coin not in spot:
+        if not coin or coin not in spot or res.get("result") not in ("yes", "no"):
             continue
-        close = ts(res["close_time"])
-        strike = float(res["floor_strike"])
-        settle = float(res["expiration_value"]) if res.get("expiration_value") else None
+        try:
+            close = ts(res.get("close_time") or meta["close_time"])
+            strike = float(res.get("floor_strike", meta.get("floor_strike")))
+            settle = float(res["expiration_value"]) if res.get("expiration_value") not in (None, "") else None
+        except (KeyError, TypeError, ValueError):
+            continue
         s = spot[coin]
         basis, tracking = 0.0, None
         if mode == "rest":
@@ -254,13 +245,14 @@ def main() -> None:
     ap.add_argument("--out", default=None, help="write panel and summary CSVs with this prefix")
     a = ap.parse_args()
     p = Path(a.path)
-    paths = sorted(p.glob("*.jsonl*")) if p.is_dir() else [p]
+    paths = paths_for(p)
     df = panel(paths, size=a.size, window=a.window)
     w, verdict = summarize(df, a.edge)
     pd.set_option("display.width", 200)
     if len(w):
         print(w.to_string(index=False, float_format=lambda x: f"{x:.4f}"))
-    print(json.dumps(verdict, indent=2, default=float))
+    print(json.dumps({key: None if isinstance(value, float) and not math.isfinite(value) else value
+                      for key, value in verdict.items()}, indent=2, default=float, allow_nan=False))
     if a.out:
         df.to_csv(f"{a.out}_panel.csv", index=False)
         w.to_csv(f"{a.out}_windows.csv", index=False)
