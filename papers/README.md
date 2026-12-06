@@ -22,3 +22,7 @@ The notes are seeded from the research plan's evidence table. Every figure is as
 
 Add one file per repo or bot (`bot-<name>.md`) with the same five lines: what it claims, what data it uses, what it does, what we can test, and what does not transfer.
 
+## Sources still to check (H12 to H17)
+
+The eleven notes above are unchanged. A stub list of sources that feed H12 to H17, and the Kalshi Research prior already cited for H11, is in [to-check-h12-h17.md](to-check-h12-h17.md). Those rows have not been checked against the source. Do not copy their register paraphrases into the hypothesis table until a real note exists.
+
