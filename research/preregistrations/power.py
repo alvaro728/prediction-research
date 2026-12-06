@@ -67,11 +67,13 @@ def h12_gate2() -> None:
     Census inputs, 6 December 2026, public event tickers only (no prices or trades):
     non-duration Mentions series, date taken from the YYMONDD code in the event ticker.
     159 tickers had no such code and are excluded, so these are lower bounds.
-    344 dated events fall on 7 Oct through 6 Dec 2026 (retrospective pool).
+    343 settled events fall on 7 Oct through 6 Dec 2026 (retrospective pool).
+    That count is the research lead's stage-1 dry run against da0ca67, metadata only.
+    The earlier 344 did not require settled status.
     22 dated events fall on 7 Dec 2026 through 3 Jan 2027 (prospective pool).
     Fill rates are assumptions, not measured fill rates.
     """
-    retro, upcoming = 344, 22
+    retro, upcoming = 343, 22
     print("\nH12 Gate 2 (3 Jan 2027): filled events and MDE in cents")
     print(f"retrospective dated events={retro}; prospective dated events={upcoming}")
     print("fill rate is the assumed share of events with at least one fill; m and rho as in the H12 table; sigma=0.45")
