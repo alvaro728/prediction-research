@@ -131,12 +131,22 @@ def one_pass(k: Kalshi, args, fees: FeeCache) -> list:
     log_flags(flags, Path(args.out), now, {"phase": "scan"})
     hard = [fl for fl in flags if fl.kind != "H4B_all_yes"]
     soft = [fl for fl in flags if fl.kind == "H4B_all_yes"]
+    if getattr(args, "pass_log", None):
+        _log_pass(Path(args.pass_log), now, time.time() - t0, len(evs), len(rows), len(hard), len(soft))
     print(f"[scan] {len(evs)} events, {len(rows)} markets in {time.time() - t0:.0f}s; "
           f"{len(hard)} riskless-if-true flags (H4A/H5), {len(soft)} conditional (H4B); snapshot {path}", flush=True)
     for fl in sorted(hard, key=lambda x: -x.dollars)[:15]:
         print(f"   {fl.kind:12s} {fl.event_ticker:40s} edge {fl.edge_per_set * 100:5.2f}c x {fl.max_sets:8.0f}"
               f" = ${fl.dollars:8.2f}", flush=True)
     return hard if args.riskless_only else flags
+
+
+def _log_pass(path: Path, now: dt.datetime, secs: float, n_events: int, n_markets: int, n_hard: int, n_soft: int) -> None:
+    """One line per completed pass, so a watch run can report its own coverage."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with open(path, "a") as fh:
+        fh.write(json.dumps({"ts": now.isoformat(), "seconds": round(secs, 1), "events": n_events,
+                             "markets": n_markets, "riskless_flags": n_hard, "conditional_flags": n_soft}) + "\n")
 
 
 def follow(k: Kalshi, args, fees: FeeCache, flags: list) -> None:
@@ -186,6 +196,7 @@ def main() -> None:
     ap.add_argument("--min-edge", type=float, default=0.0, help="dollars per set after fees")
     ap.add_argument("--min-dollars", type=float, default=1.0, help="ignore flags worth less than this at top of book")
     ap.add_argument("--no-snapshot", action="store_true")
+    ap.add_argument("--pass-log", default=None, help="append one JSON line per completed pass (coverage)")
     ap.add_argument("--riskless-only", action="store_true", default=True,
                     help="follow only H4A/H5 flags in watch mode (H4B is still logged)")
     args = ap.parse_args()
@@ -202,6 +213,11 @@ def main() -> None:
                 follow(k, args, fees, flags)
         except KalshiError as e:
             print(f"[warn] {e}", file=sys.stderr)
+            if args.pass_log:
+                p = Path(args.pass_log)
+                p.parent.mkdir(parents=True, exist_ok=True)
+                with open(p, "a") as fh:
+                    fh.write(json.dumps({"ts": dt.datetime.now(dt.timezone.utc).isoformat(), "error": str(e)}) + "\n")
         time.sleep(max(5, args.every - (time.time() - t0)))
 
 

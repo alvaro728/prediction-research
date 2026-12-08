@@ -1,0 +1,78 @@
+name: h4h5-watch-48h
+# 48 hours of `scanner.scan watch --every 60` for the H4/H5 kill call
+# (research/hypothesis_audit.md). Public market data only, no keys, no orders.
+#
+# GitHub stops a hosted job at 6 hours, so the run is nine segments of 5h20m
+# that run one after another (matrix, max-parallel 1), about 48 hours in all
+# with a minute or two of gap between segments. Each segment uploads its flags
+# and pass log; the last job merges them and applies the kill rule with
+# scanner/summarize_watch.py.
+#
+# Starts on a push to ops/h4h5-watch-48h that touches this file, so it runs
+# without being on main. workflow_dispatch works once the file is on main.
+on:
+  push:
+    branches: [ops/h4h5-watch-48h]
+    paths: [.github/workflows/h4h5-watch.yml]
+  workflow_dispatch:
+
+concurrency:
+  group: h4h5-watch
+  cancel-in-progress: false
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    strategy:
+      max-parallel: 1
+      fail-fast: false
+      matrix:
+        segment: [1, 2, 3, 4, 5, 6, 7, 8, 9]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - name: Watch for 5h20m
+        run: |
+          set +e
+          timeout -s INT 19200 python -u -m scanner.scan watch --every 60 --no-snapshot \
+            --out out --pass-log out/passes.jsonl 2>&1 | tee out_log.txt
+          code=${PIPESTATUS[0]}
+          # 124 = stopped by timeout (expected), 130 = SIGINT
+          if [ "$code" != "0" ] && [ "$code" != "124" ] && [ "$code" != "130" ]; then exit "$code"; fi
+          mkdir -p out && mv out_log.txt out/stdout.txt
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with:
+          name: h4h5-seg-${{ matrix.segment }}
+          path: out
+          retention-days: 90
+          if-no-files-found: warn
+
+  summarize:
+    needs: watch
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - uses: actions/download-artifact@v5
+        with:
+          pattern: h4h5-seg-*
+          path: segs
+      - name: Apply the kill rule
+        run: |
+          python -m scanner.summarize_watch segs/* --out h4h5_watch_summary.json | tee summary.txt
+          { echo '## H4/H5 48-hour watch'; echo '```'; cat summary.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v5
+        with:
+          name: h4h5-watch-summary
+          path: |
+            h4h5_watch_summary.json
+            summary.txt
+          retention-days: 90
