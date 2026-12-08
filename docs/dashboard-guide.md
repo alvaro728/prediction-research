@@ -44,7 +44,7 @@ You need these to read the dashboard.
 
 ## How the dashboard is laid out
 
-Five tabs across the top. The moon or sun icon at the top right switches between dark and light mode. "Repo" opens the GitHub project (private, so you need to be signed in as alvaro728).
+Five tabs across the top. The moon or sun icon at the top right switches between dark and light mode. "Repo" opens the GitHub project (public).
 
 Each tab follows the same pattern. Headline numbers sit in small boxes at the top, charts are in the middle and detailed tables are at the bottom. Coloured labels ("chips") give a quick status:
 
@@ -237,7 +237,7 @@ Then redeploy the built folder (`dashboard/dist/public`).
 
 ### Where the raw data lives
 
-All of it is in the repo ([GitHub: prediction-research](https://github.com/alvaro728/prediction-research), private).
+All of it is in the repo ([GitHub: prediction-research](https://github.com/alvaro728/prediction-research), public).
 
 - `research/hypotheses.csv`: the hypothesis list, kill rules and status notes
 - `research/market_survey.csv`: the survey to fill in
