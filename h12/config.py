@@ -1,8 +1,9 @@
 """Frozen stage 1 constants (pre-registration H12, PR #4 head eef3931) and the run configuration.
 
 Everything in the first block is copied from the pre-registration and must not be tuned.
-`Stage1Config` carries the choices that are still open (A2, A3, A4). They default to None, and
-`require_resolved()` refuses to run until someone sets them. A5 is resolved: cent rounding decides.
+`Stage1Config` records A2, A3 and A4. `h12/stage1_config.json` sets them to the pre-registration
+defaults: block trades excluded, the primary interval over filled events, and calendar weeks by
+event date. A5 is resolved: cent rounding decides.
 """
 from __future__ import annotations
 
@@ -38,6 +39,9 @@ BAND_HI_MICRO = 900_000
 N_BUCKETS = 10
 EVENT_SHARE_MAX = 0.5
 
+# A10 sensitivity only. Same-timestamp order stays trade_id for the kill. This seed shuffles that order
+# for a reported check and is not used in the verdict.
+TIE_SEED = 7
 # Shared rules (research/preregistrations/README.md) and section 8.
 BOOT_SEED = 7
 N_BOOT = 10_000

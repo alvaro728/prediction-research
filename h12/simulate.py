@@ -22,12 +22,13 @@ never depends on float rounding.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass, asdict
+import random
+from dataclasses import dataclass, asdict, replace
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 
 from .config import (
-    BAND_HI_MICRO, BAND_LO_MICRO, ENTRY_OFFSET, FILL_CUTOFF_OFFSET, MICRO, SENSITIVITY_CUTOFF_OFFSET,
+    BAND_HI_MICRO, BAND_LO_MICRO, ENTRY_OFFSET, FILL_CUTOFF_OFFSET, MICRO, SENSITIVITY_CUTOFF_OFFSET, TIE_SEED,
 )
 
 EPOCH = datetime(1970, 1, 1, tzinfo=timezone.utc)
@@ -115,6 +116,9 @@ class Fill:
     sensitivity_n_trade_through: int = 0
     sensitivity_fill_us: int | None = None
     sensitivity_fill_trade_id: str | None = None
+    tie_sensitivity_differs: bool = False
+    tie_sensitivity_entry_trade_id: str | None = None
+    tie_sensitivity_fill_trade_id: str | None = None
 
     def row(self) -> dict:
         return asdict(self)
@@ -125,14 +129,64 @@ def _through(ts: list[Trade], entry: int, cutoff: int, y0: int) -> list[Trade]:
     return [t for t in ts if entry < t.ts_us < cutoff and t.taker_yes and t.yes_micro > y0 and count_above_zero(t.count)]
 
 
-def simulate_market(ticker: str, trades: list[Trade], close_us: int | None = None, block_trades: str = "include", *,
+def _has_timestamp_tie(trades: list[Trade], block_trades: str) -> bool:
+    seen: dict[int, int] = {}
+    for t in trades:
+        if block_trades == "exclude" and t.block:
+            continue
+        seen[t.ts_us] = seen.get(t.ts_us, 0) + 1
+        if seen[t.ts_us] > 1:
+            return True
+    return False
+
+
+def _order_trades(trades: list[Trade], block_trades: str, tie_order: str, tie_seed: int) -> list[Trade]:
+    """A10 keeps trade_id order. tie_order='random' is a reported sensitivity and does not decide the kill."""
+    kept = [t for t in trades if block_trades == "include" or not t.block]
+    if tie_order == "trade_id":
+        return sorted(kept, key=lambda t: (t.ts_us, t.trade_id))
+    if tie_order != "random":
+        raise ValueError("tie_order must be 'trade_id' or 'random'")
+    rng = random.Random(tie_seed)
+    groups: dict[int, list[Trade]] = {}
+    for t in kept:
+        groups.setdefault(t.ts_us, []).append(t)
+    out: list[Trade] = []
+    for ts in sorted(groups):
+        group = groups[ts]
+        if len(group) > 1:
+            group = list(group)
+            rng.shuffle(group)
+        out.extend(group)
+    return out
+
+
+def simulate_market(ticker: str, trades: list[Trade], close_us: int | None = None, block_trades: str | None = None, *,
                     entry_us: int | None = None, cutoff_us: int | None = None,
-                    sensitivity_cutoff_us: int | None = None) -> Fill:
-    """block_trades is 'include' or 'exclude' (open question, config.block_trades).
+                    sensitivity_cutoff_us: int | None = None, tie_order: str = "trade_id",
+                    tie_seed: int = TIE_SEED, _tie_check: bool = True) -> Fill:
+    """block_trades is required: 'exclude' (pre-registration default) or 'include'. There is no include default.
 
     Pass entry_us and cutoff_us from event_anchors. A single close_us is the one-market case:
     latest and earliest are that close, so the offsets match a market that is alone in its event.
     """
+    if block_trades is None:
+        raise TypeError("block_trades is required ('exclude' or 'include')")
+    fill = _simulate_market_once(ticker, trades, close_us, block_trades, entry_us=entry_us, cutoff_us=cutoff_us,
+                                 sensitivity_cutoff_us=sensitivity_cutoff_us, tie_order=tie_order, tie_seed=tie_seed)
+    if _tie_check and tie_order == "trade_id" and _has_timestamp_tie(trades, block_trades):
+        alt = _simulate_market_once(ticker, trades, close_us, block_trades, entry_us=entry_us, cutoff_us=cutoff_us,
+                                    sensitivity_cutoff_us=sensitivity_cutoff_us, tie_order="random", tie_seed=tie_seed)
+        fill = replace(fill, tie_sensitivity_differs=(alt.entry_trade_id != fill.entry_trade_id
+                                                       or alt.fill_trade_id != fill.fill_trade_id),
+                       tie_sensitivity_entry_trade_id=alt.entry_trade_id,
+                       tie_sensitivity_fill_trade_id=alt.fill_trade_id)
+    return fill
+
+
+def _simulate_market_once(ticker: str, trades: list[Trade], close_us: int | None, block_trades: str, *,
+                          entry_us: int | None, cutoff_us: int | None, sensitivity_cutoff_us: int | None,
+                          tie_order: str, tie_seed: int) -> Fill:
     if block_trades not in ("include", "exclude"):
         raise ValueError("block_trades must be 'include' or 'exclude'")
     if entry_us is None or cutoff_us is None:
@@ -145,7 +199,7 @@ def simulate_market(ticker: str, trades: list[Trade], close_us: int | None = Non
             sensitivity_cutoff_us = anchors["sensitivity_cutoff_us"]
     entry, cutoff = int(entry_us), int(cutoff_us)
     sens_cut = int(sensitivity_cutoff_us) if sensitivity_cutoff_us is not None else None
-    ts = sorted((t for t in trades if block_trades == "include" or not t.block), key=lambda t: (t.ts_us, t.trade_id))
+    ts = _order_trades(trades, block_trades, tie_order, tie_seed)
     # A10: last trade at or before entry sets the quote. Same timestamp is trade_id order, so prior[-1] wins.
     prior = [t for t in ts if t.ts_us <= entry]
     if not prior:

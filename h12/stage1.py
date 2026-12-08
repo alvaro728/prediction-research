@@ -189,8 +189,28 @@ def _attach_pnl(df: pd.DataFrame, precision: str) -> pd.DataFrame:
     return out
 
 
+def settled_event_tickers(mk: pd.DataFrame | None, fills: pd.DataFrame) -> list[str]:
+    """Every settled holdout event. An event with no order is still included."""
+    if mk is None or "event_ticker" not in getattr(mk, "columns", []):
+        return sorted(fills["event_ticker"].dropna().unique())
+    mask = pd.Series(True, index=mk.index)
+    if "status" in mk.columns:
+        mask &= mk["status"].isin(universe.FINAL_STATUSES)
+    elif "in_universe" in mk.columns:
+        mask &= mk["in_universe"].astype(bool)
+    if "window" in mk.columns:
+        mask &= mk["window"].eq("holdout_R")
+    found = sorted(mk.loc[mask, "event_ticker"].dropna().unique())
+    return found or sorted(fills["event_ticker"].dropna().unique())
+
+
 def analyse(fills: pd.DataFrame, settle: pd.DataFrame, cfg: Stage1Config, mk: pd.DataFrame, meta: dict) -> str:
-    """Join settlements to simulated fills and produce the stage 1 report. Pure function, used by tests."""
+    """Join settlements to simulated fills and produce the stage 1 report. Pure function, used by tests.
+
+    Anchors already used every settled close, void and scalar included. P&L and the kill sample use only
+    yes/no results. The A3 primary interval is filled events. The every-settled-event interval is reported
+    beside it and does not decide.
+    """
     s = settle.drop_duplicates("ticker").set_index("ticker")["result"]
     f = fills.assign(result=fills["ticker"].map(s))
     placed = f[f["status"].isin(["placed_filled", "placed_unfilled"])]
@@ -203,17 +223,25 @@ def analyse(fills: pd.DataFrame, settle: pd.DataFrame, cfg: Stage1Config, mk: pd
     filled["week"] = basis.dt.strftime("%G-W%V")
     filled["month"] = entry.dt.strftime("%Y-%m")
     filled["family"] = filled["series_ticker"].map(universe.family)
-    all_ev = good["event_ticker"].unique() if cfg.bootstrap_population == "all_events" else None
-    all_se = good["series_ticker"].unique() if cfg.bootstrap_population == "all_events" else None
-    head = stats.interval(filled, "event_ticker", all_ev)
-    sens = {"series": stats.interval(filled, "series_ticker", all_se), "calendar week": stats.interval(filled, "week")}
-    conc = stats.concentration(filled)
-    ver = stats.verdict(head, conc)
+    n_filled_events = int(filled["event_ticker"].nunique()) if len(filled) else 0
+    settled = settled_event_tickers(mk, f)
+    head = stats.interval(filled, "event_ticker")
+    every = stats.interval(filled, "event_ticker", all_clusters=settled)
+    sens = {"series": stats.interval(filled, "series_ticker"), "calendar week": stats.interval(filled, "week"),
+            "every settled event": every}
+    conc = stats.concentration(filled) if n_filled_events else {"evaluated": False, "fires": False,
+                                                                "reason": "no filled contracts", "buckets": []}
+    ver = stats.verdict(head, conc, filled_events=n_filled_events)
     direct_rows = _attach_pnl(good[good["status"] == "placed_filled"], "direct")
-    direct_iv = stats.interval(direct_rows, "event_ticker", all_ev)
+    direct_iv = stats.interval(direct_rows, "event_ticker")
     cutoff_4h = None
     if "sensitivity_status" in filled.columns:
         cutoff_4h = stats.interval(filled[filled["sensitivity_status"] == "placed_filled"], "event_ticker")
+    tickers = mk["event_ticker"].dropna().unique() if mk is not None and "event_ticker" in getattr(mk, "columns", []) else []
+    meta = {**meta, "date_code_handling": universe.date_code_rows(tickers),
+            "week_basis": cfg.week_basis, "weeks": sorted(filled["week"].dropna().unique()) if len(filled) else [],
+            "tie_sensitivity_markets": int(fills["tie_sensitivity_differs"].fillna(False).sum())
+            if "tie_sensitivity_differs" in fills.columns else 0}
 
     def split(col):
         g = filled.groupby(col).agg(contracts=("pnl_micro", "size"), mean_c=("pnl_micro", lambda x: 100 * x.mean() / 1e6),
@@ -245,7 +273,9 @@ def cmd_unblind(a, now=None, tag_time="auto") -> int:
                               "universe_hash": man["universe_hash"], "config_hash": cfg_hash,
                               "rerun_reason": a.rerun_reason})
     meta = {"git_sha": git_sha(), "config_hash": cfg_hash, "universe_hash": man["universe_hash"],
-            "window_end": man["window_end"], "lock_time": lock.isoformat()}
+            "window_end": man["window_end"], "lock_time": lock.isoformat(),
+            "observed_historical_cutoff": man.get("historical_cutoff"),
+            "holdout_split": man.get("holdout_split") or universe.record_historical_cutoff(man.get("historical_cutoff"))}
     text = analyse(fills, settle, cfg, mk, meta)
     (out / "H12-stage1-result.md").write_text(text)
     print(text)

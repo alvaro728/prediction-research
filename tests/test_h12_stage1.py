@@ -227,7 +227,9 @@ def test_verdict_never_passes_and_uses_the_95_percent_lower_bound():
     assert iv.mean_c > 0 and iv.ci95_c[0] < 0
     assert stats.verdict(iv, stats.concentration(noisy))["text"] == "killed, underpowered below ~5c"
     empty = stats.interval(frame([]).astype({"pnl_micro": int}), "event_ticker")
-    assert stats.verdict(empty, {})["code"] == "UNDEFINED"
+    insufficient = stats.verdict(empty, {})
+    assert insufficient["code"] == "INSUFFICIENT" and insufficient["counts_as_kill"]
+    assert insufficient["lower95_c"] is None and "nan" not in insufficient["text"].lower()
 
 
 # ------------------------------------------------------------------ guard and CLI
@@ -515,3 +517,93 @@ def test_cent_fee_decides_and_4h_cutoff_does_not(tmp_path):
     assert "Direct-member mean +49.56c" in text
     assert "4h cutoff sensitivity" in text and "does not decide" in text
     assert "## Verdict: **KILLED**" in text and "UNDEFINED" not in text.split("## Concentration")[0]
+
+
+def test_a2_a3_a4_config_and_block_trades_required():
+    cfg = Stage1Config.load("h12/stage1_config.json")
+    assert (cfg.block_trades, cfg.bootstrap_population, cfg.week_basis) == ("exclude", "filled_events", "event_date")
+    cfg.require_resolved()
+    with pytest.raises(TypeError):
+        simulate_market("M", [], CLOSE)
+    blocked = [tr(1, ENTRY - 10, 0.30), tr(2, ENTRY - 5, 0.70, block=True)]
+    assert simulate_market("M", blocked, CLOSE, cfg.block_trades).y0_micro == 300_000
+
+
+def test_anchors_include_void_and_scalar_pnl_keeps_yes_no_only():
+    markets = [
+        {"status": "finalized", "close_time": "2026-11-10T18:00:00Z", "result": "void"},
+        {"status": "settled", "close_time": "2026-11-10T22:00:00Z", "result": "scalar"},
+        {"status": "finalized", "close_time": "2026-11-10T20:00:00Z", "result": "yes"},
+        {"status": "active", "close_time": "2026-12-20T20:00:00Z", "result": "yes"},
+    ]
+    a = universe.anchors_for_markets(markets)
+    assert a["earliest_close_us"] == parse_ts_us("2026-11-10T18:00:00Z")
+    assert a["latest_close_us"] == parse_ts_us("2026-11-10T22:00:00Z")
+    rows, settle = [], []
+    for i, (tk, result) in enumerate([("Y1", "yes"), ("Y2", "no"), ("VOID", "void"), ("SCALAR", "scalar")]):
+        rows.append({"ticker": tk, "status": "placed_filled", "entry_us": ENTRY, "y0_micro": 400_000, "q_micro": 600_000,
+                     "event_ticker": f"KXSYN-26NOV{i + 1:02d}", "series_ticker": "KXSYNMENTION",
+                     "fee_type": "quadratic", "fee_multiplier": 1})
+        settle.append({"ticker": tk, "result": result})
+    text = analyse(pd.DataFrame(rows), pd.DataFrame(settle), Stage1Config("exclude", "filled_events", "event_date", None),
+                   None, {})
+    assert "| event (headline) | 2 | 2 |" in text
+    assert "void" in text and "scalar" in text
+
+
+def test_every_settled_event_counts_a_missing_order_as_zero_and_one_fill_is_insufficient():
+    rows = [{"ticker": "A", "status": "placed_filled", "entry_us": ENTRY, "y0_micro": 400_000, "q_micro": 600_000,
+             "event_ticker": "KXSYN-26NOV10", "series_ticker": "KXSYNMENTION", "fee_type": "quadratic", "fee_multiplier": 1}]
+    mk = pd.DataFrame({"event_ticker": ["KXSYN-26NOV10", "KXSYN-26NOV11"], "status": ["finalized", "finalized"],
+                       "window": ["holdout_R", "holdout_R"], "ticker": ["A", "B"]})
+    text = analyse(pd.DataFrame(rows), pd.DataFrame([{"ticker": "A", "result": "no"}]),
+                   Stage1Config("exclude", "filled_events", "event_date", None), mk, {})
+    assert "| event (headline) | 1 | 1 |" in text
+    assert "| every settled event | 2 | 1 |" in text
+    assert "INSUFFICIENT" in text and "counts as a kill" in text and "zero P&L" in text
+    one = stats.verdict(stats.interval(frame([("E1", "S", 500_000, 100_000)]), "event_ticker"), {})
+    assert one["code"] == "INSUFFICIENT" and one["lower95_c"] is None
+
+
+def test_embedded_dates_are_listed_and_cutoff_stays_7_october():
+    assert universe.parse_event_date("KXFOO-26OCT15B") == date(2026, 10, 15)
+    assert universe.parse_event_date("KXFOO-DJT26MAR17") == date(2026, 3, 17)
+    assert universe.parse_event_date("KXFOO-26OCT1526NOV01") is None
+    handled = {r["ticker"]: r["handled"] for r in universe.date_code_rows(
+        ["KXFOO-26OCT15B", "KXFOO-DJT26MAR17", "KXFOO-26OCT1526NOV01", "KXFOO-26DEC10"])}
+    assert handled == {"KXFOO-26OCT15B": "parsed", "KXFOO-DJT26MAR17": "parsed", "KXFOO-26OCT1526NOV01": "excluded"}
+    rec = universe.record_historical_cutoff({"trades_created_ts": "2026-09-01T00:00:00Z"})
+    assert rec["fixed_holdout_start"] == "2026-10-07" and rec["split_changed"] is False
+    end = date(2026, 12, 6)
+    assert universe.window_of(date(2026, 10, 6), end) == "dev" and universe.window_of(date(2026, 10, 7), end) == "holdout_R"
+    rows = []
+    for i, ticker in enumerate(["KXFOO-26OCT15B", "KXFOO-26NOV10"]):
+        rows.append({"ticker": f"M{i}", "status": "placed_filled", "entry_us": ENTRY, "y0_micro": 400_000, "q_micro": 600_000,
+                     "event_ticker": ticker, "series_ticker": "KXFOO", "fee_type": "quadratic", "fee_multiplier": 1})
+    mk = pd.DataFrame({"event_ticker": ["KXFOO-26OCT15B", "KXFOO-26NOV10"], "status": ["finalized", "finalized"],
+                       "window": ["holdout_R", "holdout_R"]})
+    text = analyse(pd.DataFrame(rows), pd.DataFrame([{"ticker": "M0", "result": "no"}, {"ticker": "M1", "result": "yes"}]),
+                   Stage1Config("exclude", "filled_events", "event_date", None), mk,
+                   {"observed_historical_cutoff": {"trades_created_ts": "2026-09-01T00:00:00Z"}})
+    assert "`KXFOO-26OCT15B`: parsed" in text and "`KXFOO-26OCT1526NOV01`" not in text
+    assert "2026-10-07" in text and "2026-09-01" in text and "was not changed" in text
+
+
+def test_a4_week_uses_the_event_date():
+    entry = parse_ts_us("2027-01-15T15:00:00Z")
+    rows = [{"ticker": t, "status": "placed_filled", "entry_us": entry, "y0_micro": 400_000, "q_micro": 600_000,
+             "event_ticker": ev, "series_ticker": "S", "fee_type": "quadratic", "fee_multiplier": 1}
+            for t, ev in (("A", "KXSYN-26NOV10"), ("B", "KXSYN-26NOV11"))]
+    text = analyse(pd.DataFrame(rows), pd.DataFrame([{"ticker": "A", "result": "no"}, {"ticker": "B", "result": "no"}]),
+                   Stage1Config("exclude", "filled_events", "event_date", None), None, {})
+    event_week = pd.Timestamp(date(2026, 11, 10)).strftime("%G-W%V")
+    entry_week = pd.Timestamp("2027-01-15T15:00:00Z").tz_convert(NY).strftime("%G-W%V")
+    assert event_week in text and entry_week not in text and "event_date" in text
+
+
+def test_tie_sensitivity_is_reported_and_does_not_replace_trade_id_order():
+    trades = [Trade("t1", ENTRY - 5, 300_000, "1", True, False), Trade("t2", ENTRY - 5, 500_000, "1", True, False),
+              Trade("t3", ENTRY - 5, 800_000, "1", True, False)]
+    f = simulate_market("M", trades, CLOSE, "exclude")
+    assert f.entry_trade_id == "t3" and f.y0_micro == 800_000
+    assert f.tie_sensitivity_differs and f.tie_sensitivity_entry_trade_id == "t2"

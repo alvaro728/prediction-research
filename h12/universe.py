@@ -23,7 +23,7 @@ from .config import HOLDOUT_START
 from .simulate import event_anchors, parse_ts_us
 
 MONTHS = {m: i for i, m in enumerate("JAN FEB MAR APR MAY JUN JUL AUG SEP OCT NOV DEC".split(), 1)}
-DATE_CODE = re.compile(r"(?<!\d)(\d{2})(" + "|".join(MONTHS) + r")(\d{2})")
+DATE_CODE = re.compile(r"(\d{2})(" + "|".join(MONTHS) + r")(\d{2})")
 COUNT_RULES = re.compile(r"how (long|many|often)|number of times|duration|total count", re.I)
 FINAL_STATUSES = ("finalized", "settled")
 
@@ -35,16 +35,63 @@ MARKET_FIELDS = ("ticker", "event_ticker", "status", "market_type", "strike_type
 EVENT_FIELDS = ("event_ticker", "series_ticker", "title", "sub_title", "strike_period", "mutually_exclusive")
 
 
+def _suffix(event_ticker: str) -> str:
+    return event_ticker.split("-", 1)[1] if "-" in event_ticker else ""
+
+
+def _valid_date_matches(suffix: str) -> list[tuple[int, int, date, str]]:
+    """Non-overlapping valid YYMONDD codes, including two codes jammed together (`26OCT1526NOV01`)."""
+    found = []
+    i = 0
+    while i <= len(suffix) - 7:
+        m = DATE_CODE.match(suffix, i)
+        if m:
+            try:
+                d = date(2000 + int(m.group(1)), MONTHS[m.group(2)], int(m.group(3)))
+            except ValueError:
+                i += 1
+                continue
+            found.append((i, m.end(), d, m.group(0)))
+            i = m.end()
+            continue
+        i += 1
+    return found
+
+
 def parse_event_date(event_ticker: str) -> date | None:
-    """The YYMONDD code in the event ticker (section 2), searched after the series prefix. None if absent/invalid."""
-    suffix = event_ticker.split("-", 1)[1] if "-" in event_ticker else ""
-    m = DATE_CODE.search(suffix)
-    if not m:
+    """The embedded YYMONDD in the event ticker. Exactly one valid match is kept; any other count is excluded.
+
+    A prefix or suffix around the code is allowed (`DJT26MAR17`, `26OCT15B`). Two valid codes, or none, return None.
+    """
+    matches = _valid_date_matches(_suffix(event_ticker))
+    if len(matches) != 1:
         return None
-    try:
-        return date(2000 + int(m.group(1)), MONTHS[m.group(2)], int(m.group(3)))
-    except ValueError:
-        return None
+    return matches[0][2]
+
+
+def describe_date_code(event_ticker: str) -> dict | None:
+    """How an embedded date code was handled. A bare YYMONDD that is the whole suffix is not listed."""
+    suffix = _suffix(event_ticker)
+    matches = _valid_date_matches(suffix)
+    if len(matches) == 1:
+        start, end, d, span = matches[0]
+        if start == 0 and end == len(suffix):
+            return None
+        return {"ticker": event_ticker, "handled": "parsed", "event_date": d.isoformat(), "span": span, "suffix": suffix}
+    if len(matches) > 1:
+        return {"ticker": event_ticker, "handled": "excluded", "reason": "multiple_valid_YYMONDD",
+                "event_date": None, "suffix": suffix}
+    return None
+
+
+def date_code_rows(event_tickers) -> list[dict]:
+    rows = [describe_date_code(t) for t in event_tickers]
+    return sorted((r for r in rows if r), key=lambda r: r["ticker"])
+
+
+def record_historical_cutoff(observed) -> dict:
+    """The dev/holdout split stays 7 October 2026. The API value is recorded and does not move it."""
+    return {"fixed_holdout_start": HOLDOUT_START.isoformat(), "observed_historical_cutoff": observed, "split_changed": False}
 
 
 def window_of(event_date: date | None, window_end: date) -> str:
@@ -154,7 +201,9 @@ def fetch_universe(client, window_end: date, log=print, series_filter=None) -> t
                 "window_end": window_end.isoformat(), "holdout_start": HOLDOUT_START.isoformat(),
                 "series_listed": len(series), "series_kept": len(kept), "series_excluded": excluded,
                 "event_fee_overrides": overrides, "series_fee_changes_seen": len(sc),
-                "historical_cutoff": cutoff, "universe_hash": universe_hash(mk) if len(mk) else None}
+                "historical_cutoff": cutoff, "holdout_split": record_historical_cutoff(cutoff),
+                "date_code_handling": date_code_rows(events_df["event_ticker"].unique() if len(events_df) else []),
+                "universe_hash": universe_hash(mk) if len(mk) else None}
     return events_df, mk, manifest
 
 
@@ -193,7 +242,11 @@ ANCHOR_FIELDS = ("entry_us", "cutoff_us", "sensitivity_cutoff_us", "latest_close
 
 
 def anchors_for_markets(markets: list[dict]) -> dict:
-    """Event-level anchors from settled markets only. An open market's placeholder close_time is ignored."""
+    """Latest and earliest close over every settled market in the event.
+
+    Status `finalized` or `settled` is enough. The result is not a filter: void and scalar markets stay in
+    the anchor. An open market's placeholder close_time does not. P&L later keeps only yes/no results.
+    """
     closes = [parse_ts_us(m["close_time"]) for m in markets
               if m.get("status") in FINAL_STATUSES and m.get("close_time")]
     if not closes:

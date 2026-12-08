@@ -5,7 +5,7 @@ import json
 
 import pandas as pd
 
-from .config import KILL_WORDING, PREREG
+from .config import HOLDOUT_START, KILL_WORDING, PREREG
 from .stats import Interval
 
 KILL_RULE = ("the 95% event-clustered lower bound on NO maker P&L after fees is 0 or less on the trades-only holdout "
@@ -67,14 +67,19 @@ def unblinded_report(meta: dict, headline: Interval, sens: dict[str, Interval], 
          "Registered kill rule, quoted unchanged:", "", f"> {KILL_RULE}", "",
          f"## Verdict: **{ver['code']}**" + (f", {KILL_WORDING}" if ver["code"] == "KILLED" else ""), "",
          ver["text"] if ver["code"] != "KILLED" else "A stage 1 failure is conclusive. Smaller edges are not excluded.", "",
-         f"- 95% lower bound clause fires: {ver['lb_clause']} (lower bound {_c(ver['lower95_c'])})",
+         ("- 95% lower bound is not above 0 (fewer than 2 filled events). This counts as a kill."
+          if ver["code"] == "INSUFFICIENT" else
+          f"- 95% lower bound clause fires: {ver['lb_clause']} (lower bound {_c(ver['lower95_c'])})"),
          f"- Concentration clause fires: {ver['concentration_clause']}", "",
          "Stage 1 can only kill. It cannot pass H12; stage 2 (live book) is the only pass.", "",
          "## Primary metric: mean net P&L per filled contract", "",
          "| Clustering | Clusters | Contracts | Mean | 95% interval | 90% interval | CR1 SE | Note |", "|---|---|---|---|---|---|---|---|",
          _row("event (headline)", headline)] + [_row(k, v) for k, v in sens.items()]
-    L += ["", "The decision interval is the 95% event-clustered interval (A6, resolved in PR #4 at eef3931). "
-          "The 90% column is not used."]
+    L += ["", "The decision interval is the 95% event-clustered interval on filled events (A3, A6). "
+          "The every-settled-event row counts an event with no order or fill as zero P&L and does not decide. "
+          "The 90% column is not used.",
+          f"Calendar-week clustering uses `{meta.get('week_basis')}` (A4 primary is the event date). "
+          f"Weeks: {', '.join(meta.get('weeks') or []) or 'none'}."]
     if cutoff_4h is not None:
         L += ["", "## 4h cutoff sensitivity (does not decide the kill)", "",
               "Fills stop at the event's earliest settled `close_time` minus 4 hours. Entry is unchanged. "
@@ -86,7 +91,8 @@ def unblinded_report(meta: dict, headline: Interval, sens: dict[str, Interval], 
         L += ["", "## Maker-fee rounding (A5)", "",
               "The deciding fee rounds up to the cent. Direct-member rounding is reported and does not decide. "
               f"Direct-member mean {_c(direct_fee.mean_c)} (95% {_ci(direct_fee.ci95_c)})."]
-    wide = max([headline, *sens.values()], key=lambda i: i.ci95_c[1] - i.ci95_c[0])
+    core = [headline, *[v for k, v in sens.items() if k != "every settled event"]]
+    wide = max(core, key=lambda i: i.ci95_c[1] - i.ci95_c[0])
     L += ["", f"Widest 95% interval among the three clusterings: {_ci(wide.ci95_c)}.", "",
           "## Concentration (section 8)", ""]
     if conc.get("evaluated"):
@@ -103,6 +109,23 @@ def unblinded_report(meta: dict, headline: Interval, sens: dict[str, Interval], 
           f"- Dropped after the join (result not yes/no or missing): {dq['dropped']} markets {json.dumps(dq['dropped_by_result'])}",
           f"- S1 (mid edge) and S5 (taker comparison) are not computable in arm R: there is no historical bid or ask, so the "
           "quote is the last trade and spread capture is not observable.", "",
+          "## Holdout split", "",
+          f"The dev/holdout boundary stays {HOLDOUT_START.isoformat()}. "
+          f"Observed `/historical/cutoff`: `{meta.get('observed_historical_cutoff')}`. The split was not changed.",
+          "",
+          "## Embedded date codes", ""]
+    notes = meta.get("date_code_handling") or []
+    if notes:
+        L += [f"- `{n['ticker']}`: {n['handled']}"
+              + (f" as {n['event_date']} (span `{n['span']}`)" if n.get("event_date") else f" ({n.get('reason')})")
+              + f", suffix `{n['suffix']}`" for n in notes]
+    else:
+        L += ["None. A suffix that is exactly one YYMONDD is not listed."]
+    ties = meta.get("tie_sensitivity_markets")
+    L += ["", "## Same-timestamp tie order", "",
+          "The kill uses `trade_id` order (A10). A reported-only check shuffles ties with seed 7. "
+          f"Markets where that shuffle changes the quote or the fill: {ties}. It does not count toward the kill.",
+          "",
           "## S2 exploratory splits (not for keep or kill)", "",
           "By series family (A8 default: `EARNINGS` in the ticker, otherwise other; heuristic, not fit from P&L):", "",
           md_table(by_family), "", "By month of entry:", "", md_table(by_month), ""]

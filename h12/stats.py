@@ -131,11 +131,17 @@ def concentration(df: pd.DataFrame) -> dict:
     return out
 
 
-def verdict(headline: Interval, conc: dict) -> dict:
-    """Section 9 table, stage 1 rows. Never returns a pass: stage 1 can only kill."""
-    if headline.contracts == 0:
-        return {"code": "UNDEFINED", "text": "no filled contracts; the rule cannot be applied. Report to the owners.",
-                "lower95_c": float("nan"), "lb_clause": None, "concentration_clause": None}
+def verdict(headline: Interval, conc: dict, filled_events: int | None = None) -> dict:
+    """Section 9 table, stage 1 rows. Never returns a pass: stage 1 can only kill.
+
+    Fewer than 2 filled events has no 95% lower bound above 0. That is INSUFFICIENT and counts as a kill.
+    The result is that code, not a bare NaN.
+    """
+    n_events = int(headline.clusters) if filled_events is None else filled_events
+    if n_events < 2:
+        return {"code": "INSUFFICIENT", "counts_as_kill": True, "lower95_c": None, "lb_clause": True,
+                "concentration_clause": None,
+                "text": "fewer than 2 filled events; the 95% lower bound is not above 0, so this counts as a kill"}
     lb = headline.ci95_c[0]
     lb_kill = not lb > 0                          # "0 or less" kills; NaN also kills
     conc_kill = bool(conc.get("fires"))
