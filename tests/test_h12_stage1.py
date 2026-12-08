@@ -606,4 +606,54 @@ def test_tie_sensitivity_is_reported_and_does_not_replace_trade_id_order():
               Trade("t3", ENTRY - 5, 800_000, "1", True, False)]
     f = simulate_market("M", trades, CLOSE, "exclude")
     assert f.entry_trade_id == "t3" and f.y0_micro == 800_000
-    assert f.tie_sensitivity_differs and f.tie_sensitivity_entry_trade_id == "t2"
+    assert f.tie_sensitivity_entry_trade_id == "t2" and f.q_micro != f.tie_sensitivity_q_micro
+    assert f.tie_sensitivity_differs
+
+
+def test_tie_flag_ignores_a_different_trade_id_at_the_same_fill_price():
+    trades = [Trade(f"t{i}", ENTRY - 5, 500_000, "1", True, False) for i in (1, 2, 3)]
+    f = simulate_market("M", trades, CLOSE, "exclude")
+    assert f.entry_trade_id == "t3" and f.tie_sensitivity_entry_trade_id == "t2"
+    assert f.q_micro == f.tie_sensitivity_q_micro == 500_000
+    assert f.status == f.tie_sensitivity_status == "placed_unfilled"
+    assert f.tie_sensitivity_differs is False
+
+
+def test_tie_shuffle_theta_is_reported_and_does_not_decide():
+    rows, settle = [], []
+    for i, q in enumerate((200_000, 200_000, 400_000, 400_000)):
+        rows.append({"ticker": f"M{i}", "status": "placed_filled", "q_micro": q, "y0_micro": 1_000_000 - q,
+                     "entry_us": ENTRY, "event_ticker": f"KXSYN-26NOV{i + 10:02d}", "series_ticker": "S",
+                     "fee_type": "quadratic", "fee_multiplier": 1,
+                     "tie_sensitivity_differs": True, "tie_sensitivity_status": "placed_filled",
+                     "tie_sensitivity_q_micro": 800_000})
+        settle.append({"ticker": f"M{i}", "result": "no"})
+    text = analyse(pd.DataFrame(rows), pd.DataFrame(settle), Stage1Config("exclude", "filled_events", "event_date", None),
+                   None, {})
+    assert "| event (headline) | 4 | 4 | +70.00c |" in text
+    assert "Seed-7 shuffle theta +20.00c" in text and "does not decide the kill" in text
+    assert "## Verdict: **NOT_KILLED**" in text
+
+
+def test_void_and_scalar_are_out_of_orders_fills_and_f2():
+    specs = [("Y1", "yes", "placed_filled"), ("Y2", "no", "placed_filled"), ("N1", "no", "placed_unfilled"),
+             ("V", "void", "placed_filled"), ("S", "scalar", "placed_filled")]
+    rows, settle = [], []
+    for i, (tk, result, status) in enumerate(specs):
+        rows.append({"ticker": tk, "status": status, "entry_us": ENTRY, "y0_micro": 400_000, "q_micro": 600_000,
+                     "event_ticker": f"KXSYN-26NOV{i + 10:02d}", "series_ticker": "S",
+                     "fee_type": "quadratic", "fee_multiplier": 1})
+        settle.append({"ticker": tk, "result": result})
+    text = analyse(pd.DataFrame(rows), pd.DataFrame(settle), Stage1Config("exclude", "filled_events", "event_date", None),
+                   None, {})
+    assert "F1 (yes/no orders / every settled market, A11): 3/5 = 0.600" in text
+    assert "F2 (yes/no fills / yes/no orders): 2/3 = 0.667" in text
+    assert "Void markets: 1. Scalar markets: 1." in text
+    assert "| event (headline) | 2 | 2 |" in text
+
+
+def test_digit_beside_yymondd_stays_one_code():
+    ticker = "KXWBCMENTION-26MAR162000VENITA"
+    assert universe.parse_event_date(ticker) == date(2026, 3, 16)
+    note = universe.describe_date_code(ticker)
+    assert note["handled"] == "parsed" and note["event_date"] == "2026-03-16" and note["span"] == "26MAR16"

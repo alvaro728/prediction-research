@@ -189,6 +189,19 @@ def _attach_pnl(df: pd.DataFrame, precision: str) -> pd.DataFrame:
     return out
 
 
+def with_tie_shuffle(fills: pd.DataFrame) -> pd.DataFrame:
+    """Replace each tied market with its seed-7 shuffle. Untied markets stay on trade_id order."""
+    out = fills.copy()
+    if "tie_sensitivity_status" not in out.columns:
+        return out
+    alt = out["tie_sensitivity_status"].notna()
+    out.loc[alt, "status"] = out.loc[alt, "tie_sensitivity_status"].to_numpy()
+    if "tie_sensitivity_q_micro" in out.columns:
+        priced = alt & out["tie_sensitivity_q_micro"].notna()
+        out.loc[priced, "q_micro"] = out.loc[priced, "tie_sensitivity_q_micro"].to_numpy()
+    return out
+
+
 def settled_event_tickers(mk: pd.DataFrame | None, fills: pd.DataFrame) -> list[str]:
     """Every settled holdout event. An event with no order is still included."""
     if mk is None or "event_ticker" not in getattr(mk, "columns", []):
@@ -232,6 +245,10 @@ def analyse(fills: pd.DataFrame, settle: pd.DataFrame, cfg: Stage1Config, mk: pd
     conc = stats.concentration(filled) if n_filled_events else {"evaluated": False, "fires": False,
                                                                 "reason": "no filled contracts", "buckets": []}
     ver = stats.verdict(head, conc, filled_events=n_filled_events)
+    shuffled = with_tie_shuffle(f)
+    sh_yes = shuffled[shuffled["result"].isin(["yes", "no"])]
+    sh_filled = _attach_pnl(sh_yes[sh_yes["status"] == "placed_filled"], "cent")
+    tie_iv = stats.interval(sh_filled, "event_ticker")
     direct_rows = _attach_pnl(good[good["status"] == "placed_filled"], "direct")
     direct_iv = stats.interval(direct_rows, "event_ticker")
     cutoff_4h = None
@@ -247,12 +264,15 @@ def analyse(fills: pd.DataFrame, settle: pd.DataFrame, cfg: Stage1Config, mk: pd
         g = filled.groupby(col).agg(contracts=("pnl_micro", "size"), mean_c=("pnl_micro", lambda x: 100 * x.mean() / 1e6),
                                     events=("event_ticker", "nunique")).reset_index()
         return g
-    n_placed = len(placed)
-    blind = {"F1": len(placed) / max(len(f), 1), "F2": (placed["status"] == "placed_filled").mean() if n_placed else float("nan")}
+    n_orders = len(good)
+    n_fills = int((good["status"] == "placed_filled").sum())
+    blind = {"F1": n_orders / max(len(f), 1), "F1_orders": n_orders, "F1_universe": len(f),
+             "F2": n_fills / n_orders if n_orders else float("nan"), "F2_fills": n_fills, "F2_orders": n_orders,
+             "void": int((f["result"] == "void").sum()), "scalar": int((f["result"] == "scalar").sum())}
     dq = {"dropped": int(len(bad)), "dropped_by_result": bad["result"].fillna("missing").value_counts().to_dict(),
-          "F4_c": 100 * filled["pnl_micro"].sum() / 1e6 / n_placed if n_placed else float("nan")}
+          "F4_c": 100 * filled["pnl_micro"].sum() / 1e6 / n_orders if n_orders else float("nan")}
     return report.unblinded_report(meta, head, sens, conc, ver, dq, split("family"), split("month"), blind,
-                                   cutoff_4h=cutoff_4h, direct_fee=direct_iv)
+                                   cutoff_4h=cutoff_4h, direct_fee=direct_iv, tie_shuffle=tie_iv)
 
 
 def cmd_unblind(a, now=None, tag_time="auto") -> int:

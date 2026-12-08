@@ -117,6 +117,8 @@ class Fill:
     sensitivity_fill_us: int | None = None
     sensitivity_fill_trade_id: str | None = None
     tie_sensitivity_differs: bool = False
+    tie_sensitivity_status: str | None = None
+    tie_sensitivity_q_micro: int | None = None
     tie_sensitivity_entry_trade_id: str | None = None
     tie_sensitivity_fill_trade_id: str | None = None
 
@@ -177,8 +179,10 @@ def simulate_market(ticker: str, trades: list[Trade], close_us: int | None = Non
     if _tie_check and tie_order == "trade_id" and _has_timestamp_tie(trades, block_trades):
         alt = _simulate_market_once(ticker, trades, close_us, block_trades, entry_us=entry_us, cutoff_us=cutoff_us,
                                     sensitivity_cutoff_us=sensitivity_cutoff_us, tie_order="random", tie_seed=tie_seed)
-        fill = replace(fill, tie_sensitivity_differs=(alt.entry_trade_id != fill.entry_trade_id
-                                                       or alt.fill_trade_id != fill.fill_trade_id),
+        # Price-based: a different trade_id at the same fill price is not a change.
+        # The flag is set only when the shuffle changes whether the order fills or the price it fills at.
+        fill = replace(fill, tie_sensitivity_differs=(alt.status != fill.status or alt.q_micro != fill.q_micro),
+                       tie_sensitivity_status=alt.status, tie_sensitivity_q_micro=alt.q_micro,
                        tie_sensitivity_entry_trade_id=alt.entry_trade_id,
                        tie_sensitivity_fill_trade_id=alt.fill_trade_id)
     return fill

@@ -60,7 +60,8 @@ def _row(name: str, iv: Interval) -> str:
 
 def unblinded_report(meta: dict, headline: Interval, sens: dict[str, Interval], conc: dict, ver: dict,
                      dq: dict, by_family: pd.DataFrame, by_month: pd.DataFrame, blind: dict,
-                     cutoff_4h: Interval | None = None, direct_fee: Interval | None = None) -> str:
+                     cutoff_4h: Interval | None = None, direct_fee: Interval | None = None,
+                     tie_shuffle: Interval | None = None) -> str:
     L = ["# H12 stage 1 result (trades-only retrospective holdout, arm R)", "",
          f"Pre-registration: {PREREG}. Code `{meta.get('git_sha')}`, config hash `{meta.get('config_hash')}`, "
          f"universe hash `{meta.get('universe_hash')}`, window end {meta.get('window_end')}, lock tag time {meta.get('lock_time')}.", "",
@@ -105,7 +106,11 @@ def unblinded_report(meta: dict, headline: Interval, sens: dict[str, Interval], 
     L += [f"| {b['bucket']} | {b['contracts']} | {b['pnl_dollars']:.2f} | {_share(b['share'])} |"
           for b in conc["buckets"]]
     L += ["", "## Fillability and data quality", "",
-          f"- F1 quote availability: {blind['F1']:.3f}; F2 fill rate: {blind['F2']:.3f}; F4 P&L per placed order: {_c(dq['F4_c'])}",
+          f"- F1 (yes/no orders / every settled market, A11): {blind.get('F1_orders', '')}/{blind.get('F1_universe', '')} = {blind['F1']:.3f}",
+          f"- F2 (yes/no fills / yes/no orders): {blind.get('F2_fills', '')}/{blind.get('F2_orders', '')} = {blind['F2']:.3f}",
+          f"- F4 P&L per yes/no order: {_c(dq['F4_c'])}",
+          f"- Void markets: {blind.get('void', 0)}. Scalar markets: {blind.get('scalar', 0)}. "
+          "They are not orders, fills, or part of the F2 denominator.",
           f"- Dropped after the join (result not yes/no or missing): {dq['dropped']} markets {json.dumps(dq['dropped_by_result'])}",
           f"- S1 (mid edge) and S5 (taker comparison) are not computable in arm R: there is no historical bid or ask, so the "
           "quote is the last trade and spread capture is not observable.", "",
@@ -122,9 +127,15 @@ def unblinded_report(meta: dict, headline: Interval, sens: dict[str, Interval], 
     else:
         L += ["None. A suffix that is exactly one YYMONDD is not listed."]
     ties = meta.get("tie_sensitivity_markets")
+    if tie_shuffle is None:
+        tie_line = "Seed-7 shuffle interval was not computed."
+    else:
+        tie_line = (f"Seed-7 shuffle theta {_c(tie_shuffle.mean_c)}, 95% lower bound {_c(tie_shuffle.ci95_c[0])}. "
+                    "Reported only; it does not decide the kill.")
     L += ["", "## Same-timestamp tie order", "",
-          "The kill uses `trade_id` order (A10). A reported-only check shuffles ties with seed 7. "
-          f"Markets where that shuffle changes the quote or the fill: {ties}. It does not count toward the kill.",
+          "The kill uses `trade_id` order (A10). The differs flag is set only when a seed-7 shuffle changes "
+          f"the fill or the fill price, not when only the trade id changes. Markets flagged: {ties}.",
+          tie_line,
           "",
           "## S2 exploratory splits (not for keep or kill)", "",
           "By series family (A8 default: `EARNINGS` in the ticker, otherwise other; heuristic, not fit from P&L):", "",
