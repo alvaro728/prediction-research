@@ -1,0 +1,18 @@
+# H11: Kalshi economics and Fed series (research/preregistrations/H11.md on prereg/h12-h13-r3)
+KXCPI
+KXCPIYOY
+KXFED
+KXFEDDECISION
+KXFEDFUNDSYEAR
+KXGDP
+KXJOBLESSCLAIMS
+KXPAYROLLS
+KXRATECUTCOUNT
+KXU3
+# H13: series where most of the answer is public before close (H13.md)
+KXEIACRUDEW
+KXHIGHNY
+KXRAIN
+KXTSAD
+KXTSAW
+KXYTVIEWSW

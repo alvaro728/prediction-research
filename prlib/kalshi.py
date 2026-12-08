@@ -145,6 +145,36 @@ class Kalshi:
         params.setdefault("limit", 1000)
         return self.paginate("/historical/trades", "trades", **params)
 
+    def candlesticks(self, series_ticker: str, ticker: str, start_ts: int, end_ts: int,
+                     period_interval: int = 60) -> list[dict]:
+        """OHLC for trades and for the YES bid and ask. period_interval is 1, 60, or 1440 minutes."""
+        data = self.get(
+            f"/series/{series_ticker}/markets/{ticker}/candlesticks",
+            start_ts=start_ts, end_ts=end_ts, period_interval=period_interval,
+        )
+        return data.get("candlesticks") or []
+
+    def batch_candlesticks(self, tickers: list[str], start_ts: int, end_ts: int,
+                           period_interval: int = 60) -> list[dict]:
+        """Live-tier batch. At most 100 tickers and 10,000 periods in the request window."""
+        if not tickers:
+            return []
+        data = self.get(
+            "/markets/candlesticks",
+            market_tickers=",".join(tickers),
+            start_ts=start_ts, end_ts=end_ts, period_interval=period_interval,
+        )
+        return data.get("markets") or []
+
+    def historical_candlesticks(self, ticker: str, start_ts: int, end_ts: int,
+                                period_interval: int = 60) -> list[dict]:
+        """Candles for a market archived before the historical cutoff, including bid/ask OHLC."""
+        data = self.get(
+            f"/historical/markets/{ticker}/candlesticks",
+            start_ts=start_ts, end_ts=end_ts, period_interval=period_interval,
+        )
+        return data.get("candlesticks") or []
+
     def cfb_history(self, index_id: str, timestamp_iso: str, timespan: str = "HOUR") -> dict:
         """CF Benchmarks history passthrough. Needs a signed request and entitlement."""
         if not self.signer:
