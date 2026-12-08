@@ -1,14 +1,21 @@
 """Trades-only, trade-through fill simulation for one resting NO bid per market (pre-registration section 4).
 
-Rules, quoted from the pre-registration and applied exactly:
+Rules, quoted from PR #4 head eef3931 and applied exactly:
 
-  entry          : the market's own settled close_time minus 25 hours
-  quote          : q = 1 - yes_price of the last trade at or before the entry timestamp; skip if there is none
+  entry          : the event's latest settled market close_time minus 25 hours, the same timestamp for every
+                   market in the event. A market's own close_time is not the anchor.
+  quote          : q = 1 - yes_price of the last trade at or before the entry timestamp. A trade at that exact
+                   timestamp can set the quote and cannot fill. Same created_time is ordered by trade_id.
+                   Skip the market if it has no trade at or before entry.
   band           : entry YES price 1 - q in [0.10, 0.90] inclusive
-  fill cutoff    : close_time minus 2 hours; a trade at or after it never fills
+  fill cutoff    : the event's earliest settled market close_time minus 2 hours, applied to every market.
+                   A trade at or after that cutoff does not fill.
+  sensitivity    : the event's earliest settled close_time minus 4 hours, reported only. It does not decide
+                   the stage-1 kill.
   order          : buy 1 NO contract at q, resting, no re-quote
-  fill           : any trade after entry and before the cutoff with taker side yes and YES price strictly above
-                   1 - q fills the order in full at q. Prints exactly at 1 - q do not count.
+  fill           : any trade after entry and before the cutoff with taker_outcome_side = yes and YES price
+                   strictly above 1 - q. yes covers a taker who bought YES and a taker who sold NO. Any
+                   count_fp above zero, including 0.01, fills the one contract. Prints exactly at 1 - q do not count.
 
 No settlement value is read or needed here. Prices are exact integers in micro-dollars so "strictly above"
 never depends on float rounding.
@@ -19,7 +26,9 @@ from dataclasses import dataclass, asdict
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 
-from .config import BAND_HI_MICRO, BAND_LO_MICRO, ENTRY_OFFSET, FILL_CUTOFF_OFFSET, MICRO
+from .config import (
+    BAND_HI_MICRO, BAND_LO_MICRO, ENTRY_OFFSET, FILL_CUTOFF_OFFSET, MICRO, SENSITIVITY_CUTOFF_OFFSET,
+)
 
 EPOCH = datetime(1970, 1, 1, tzinfo=timezone.utc)
 US = timedelta(microseconds=1)
@@ -47,11 +56,40 @@ class Trade:
     block: bool
 
 
+def count_above_zero(count: str) -> bool:
+    """A9: any count_fp above zero, including 0.01, fills the one contract. Zero and blank do not."""
+    try:
+        return Decimal(count) > 0
+    except Exception:
+        return False
+
+
+def event_anchors(close_us: list[int]) -> dict[str, int]:
+    """Section 4 at eef3931, from settled close times only, in integer microseconds.
+
+    Entry is the latest close minus 25 hours. The fill cutoff is the earliest close minus 2 hours.
+    The sensitivity cutoff is the earliest close minus 4 hours and does not decide the kill.
+    """
+    if not close_us:
+        raise ValueError("event_anchors needs at least one settled close_time")
+    latest, earliest = max(close_us), min(close_us)
+    return {
+        "entry_us": latest - ENTRY_OFFSET // US,
+        "cutoff_us": earliest - FILL_CUTOFF_OFFSET // US,
+        "sensitivity_cutoff_us": earliest - SENSITIVITY_CUTOFF_OFFSET // US,
+        "latest_close_us": latest,
+        "earliest_close_us": earliest,
+    }
+
+
 def parse_trade(raw: dict) -> Trade:
-    """Raw API trade to Trade. Uses taker_outcome_side, falls back to the deprecated taker_side."""
-    side = raw.get("taker_outcome_side") or raw.get("taker_side")
+    """Raw API trade to Trade. A9 uses taker_outcome_side and does not read taker_side.
+
+    taker_outcome_side = yes is a taker who bought YES or sold NO. Both hit a resting NO bid.
+    """
+    side = raw.get("taker_outcome_side")
     if side not in ("yes", "no"):
-        raise ValueError(f"trade {raw.get('trade_id')}: no usable taker side")
+        raise ValueError(f"trade {raw.get('trade_id')}: taker_outcome_side must be yes or no")
     return Trade(trade_id=raw["trade_id"], ts_us=parse_ts_us(raw["created_time"]),
                  yes_micro=dollars_to_micro(raw["yes_price_dollars"]), count=str(raw.get("count_fp", "")),
                  taker_yes=side == "yes", block=bool(raw.get("is_block_trade", False)))
@@ -72,33 +110,63 @@ class Fill:
     fill_us: int | None = None
     fill_trade_id: str | None = None
     ties_at_entry: int = 0       # trades sharing the quote trade's timestamp or sitting exactly at entry
+    sensitivity_cutoff_us: int | None = None
+    sensitivity_status: str | None = None
+    sensitivity_n_trade_through: int = 0
+    sensitivity_fill_us: int | None = None
+    sensitivity_fill_trade_id: str | None = None
 
     def row(self) -> dict:
         return asdict(self)
 
 
-def simulate_market(ticker: str, trades: list[Trade], close_us: int | None, block_trades: str) -> Fill:
-    """block_trades is 'include' or 'exclude' (open question, config.block_trades)."""
+def _through(ts: list[Trade], entry: int, cutoff: int, y0: int) -> list[Trade]:
+    """Trades after entry and before cutoff that trade through the NO bid. A10: ts == entry cannot fill."""
+    return [t for t in ts if entry < t.ts_us < cutoff and t.taker_yes and t.yes_micro > y0 and count_above_zero(t.count)]
+
+
+def simulate_market(ticker: str, trades: list[Trade], close_us: int | None = None, block_trades: str = "include", *,
+                    entry_us: int | None = None, cutoff_us: int | None = None,
+                    sensitivity_cutoff_us: int | None = None) -> Fill:
+    """block_trades is 'include' or 'exclude' (open question, config.block_trades).
+
+    Pass entry_us and cutoff_us from event_anchors. A single close_us is the one-market case:
+    latest and earliest are that close, so the offsets match a market that is alone in its event.
+    """
     if block_trades not in ("include", "exclude"):
         raise ValueError("block_trades must be 'include' or 'exclude'")
-    if close_us is None:
-        return Fill(ticker, "no_close_time")
-    entry = close_us - ENTRY_OFFSET // US
-    cutoff = close_us - FILL_CUTOFF_OFFSET // US
+    if entry_us is None or cutoff_us is None:
+        if close_us is None:
+            return Fill(ticker, "no_close_time")
+        anchors = event_anchors([close_us])
+        entry_us = anchors["entry_us"] if entry_us is None else entry_us
+        cutoff_us = anchors["cutoff_us"] if cutoff_us is None else cutoff_us
+        if sensitivity_cutoff_us is None:
+            sensitivity_cutoff_us = anchors["sensitivity_cutoff_us"]
+    entry, cutoff = int(entry_us), int(cutoff_us)
+    sens_cut = int(sensitivity_cutoff_us) if sensitivity_cutoff_us is not None else None
     ts = sorted((t for t in trades if block_trades == "include" or not t.block), key=lambda t: (t.ts_us, t.trade_id))
+    # A10: last trade at or before entry sets the quote. Same timestamp is trade_id order, so prior[-1] wins.
     prior = [t for t in ts if t.ts_us <= entry]
     if not prior:
-        return Fill(ticker, "no_entry_trade", entry, cutoff, n_trades_seen=len(ts))
+        return Fill(ticker, "no_entry_trade", entry, cutoff, n_trades_seen=len(ts), sensitivity_cutoff_us=sens_cut,
+                    sensitivity_status="no_entry_trade")
     last = prior[-1]
     ties = sum(1 for t in prior if t.ts_us == last.ts_us) - 1 + sum(1 for t in ts if t.ts_us == entry and t is not last)
     y0 = last.yes_micro
     base = dict(entry_us=entry, cutoff_us=cutoff, y0_micro=y0, q_micro=MICRO - y0, entry_trade_id=last.trade_id,
-                entry_age_s=(entry - last.ts_us) / 1e6, n_trades_seen=len(ts), ties_at_entry=ties)
+                entry_age_s=(entry - last.ts_us) / 1e6, n_trades_seen=len(ts), ties_at_entry=ties,
+                sensitivity_cutoff_us=sens_cut)
     if not BAND_LO_MICRO <= y0 <= BAND_HI_MICRO:
-        return Fill(ticker, "out_of_band", **base)
-    through = [t for t in ts if entry < t.ts_us < cutoff and t.taker_yes and t.yes_micro > y0]
+        return Fill(ticker, "out_of_band", **base, sensitivity_status="out_of_band")
+    through = _through(ts, entry, cutoff, y0)
+    sens = _through(ts, entry, sens_cut, y0) if sens_cut is not None else []
+    sens_kw = dict(sensitivity_status="placed_unfilled", sensitivity_n_trade_through=len(sens))
+    if sens:
+        sens_kw = dict(sensitivity_status="placed_filled", sensitivity_n_trade_through=len(sens),
+                       sensitivity_fill_us=sens[0].ts_us, sensitivity_fill_trade_id=sens[0].trade_id)
     if not through:
-        return Fill(ticker, "placed_unfilled", **base)
+        return Fill(ticker, "placed_unfilled", **base, **sens_kw)
     first = through[0]
     return Fill(ticker, "placed_filled", **base, n_trade_through=len(through), fill_us=first.ts_us,
-                fill_trade_id=first.trade_id)
+                fill_trade_id=first.trade_id, **sens_kw)

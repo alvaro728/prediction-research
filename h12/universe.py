@@ -6,8 +6,9 @@ and drops everything else the moment a payload is parsed, so no outcome and no p
 beyond that function, a file or a log. `settlement_ts` is dropped too: it is not needed before the join and its
 timing relative to close_time could hint at the outcome.
 
-One deliberate exception stays in: `close_time`, because the pre-registered entry and fill cutoff are defined
-from it. Its spread within an event is reported as a diagnostic (see docs/h12-stage1.md, ambiguity A1).
+One deliberate exception stays in: `close_time`. At PR #4 head eef3931 the entry and the fill cutoff are
+event-level: latest settled close minus 25 hours, earliest settled close minus 2 hours. A market that is not
+finalized or settled does not move those anchors. The within-event spread is still stored as a diagnostic.
 """
 from __future__ import annotations
 
@@ -19,6 +20,7 @@ from datetime import date, datetime, timezone
 import pandas as pd
 
 from .config import HOLDOUT_START
+from .simulate import event_anchors, parse_ts_us
 
 MONTHS = {m: i for i, m in enumerate("JAN FEB MAR APR MAY JUN JUL AUG SEP OCT NOV DEC".split(), 1)}
 DATE_CODE = re.compile(r"(?<!\d)(\d{2})(" + "|".join(MONTHS) + r")(\d{2})")
@@ -96,12 +98,13 @@ def build_rows(series_row: dict, events: list[dict], window_end: date) -> tuple[
         markets = [sanitize_market(m) for m in e.get("markets") or []]
         closes = [pd.Timestamp(m["close_time"]).tz_convert("UTC") for m in markets if m.get("close_time")]
         cmax = max(closes) if closes else None
+        anchors = anchors_for_markets(markets)
         ev_rows.append({**ev, "series_ticker": series_row["ticker"], "event_date": d, "window": w, "n_markets": len(markets)})
         for m in markets:
             lag = (cmax - pd.Timestamp(m["close_time"]).tz_convert("UTC")).total_seconds() if cmax is not None and m.get("close_time") else None
             mk_rows.append({**m, "series_ticker": series_row["ticker"], "event_date": d, "window": w,
                             "fee_type": series_row.get("fee_type"), "fee_multiplier": series_row.get("fee_multiplier"),
-                            "close_lag_vs_event_max_s": lag})
+                            "close_lag_vs_event_max_s": lag, **anchors})
     return ev_rows, mk_rows
 
 
@@ -179,5 +182,20 @@ def summarize(events: pd.DataFrame, mk: pd.DataFrame) -> dict:
 
 
 def family(series_ticker: str) -> str:
-    """Exploratory grouping for S2 and the report only. The pre-registration does not define families (ambiguity A8)."""
+    """A8 default at eef3931. A series ticker containing EARNINGS is an earnings call. Everything else is other.
+
+    Political speech is not assigned. This is a heuristic, labelled as one, and it is not fit from P&L.
+    """
     return "earnings_call" if "EARNINGS" in series_ticker else "other_mentions"
+
+
+ANCHOR_FIELDS = ("entry_us", "cutoff_us", "sensitivity_cutoff_us", "latest_close_us", "earliest_close_us")
+
+
+def anchors_for_markets(markets: list[dict]) -> dict:
+    """Event-level anchors from settled markets only. An open market's placeholder close_time is ignored."""
+    closes = [parse_ts_us(m["close_time"]) for m in markets
+              if m.get("status") in FINAL_STATUSES and m.get("close_time")]
+    if not closes:
+        return {k: None for k in ANCHOR_FIELDS}
+    return event_anchors(closes)

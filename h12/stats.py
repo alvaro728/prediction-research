@@ -100,6 +100,10 @@ def interval(df: pd.DataFrame, cluster: str, all_clusters=None, n_boot: int = N_
 def concentration(df: pd.DataFrame) -> dict:
     """Leave-one-bucket-out and single-event share, section 8. Evaluated only when total dollar P&L is positive.
 
+    A12 at eef3931: the event share is signed dollar P&L over that total, not the absolute value. "More than
+    50%" does not fire at exactly 50%. A tie for the best bucket drops the lower YES-price bucket. If dropping
+    it leaves no contracts, the clause fires and is labelled.
+
     df needs columns: pnl_micro, y0_micro, event_ticker. Returns the facts plus `fires` (the kill clause).
     """
     total = int(df["pnl_micro"].sum())
@@ -111,12 +115,13 @@ def concentration(df: pd.DataFrame) -> dict:
     if total <= 0:
         out.update(evaluated=False, fires=False, reason="total dollar P&L is not positive; clause not evaluated")
         return out
-    best = int(by_b["sum"].idxmax())          # ties: lowest bucket index
+    best = int(by_b["sum"].idxmax())          # A12: ties drop the lower YES-price bucket (lowest index)
     rest = b[b["bucket"] != best]
     n_rest = len(rest)
     loo_c = 100 * int(rest["pnl_micro"].sum()) / MICRO / n_rest if n_rest else float("nan")
     ev = b.groupby("event_ticker")["pnl_micro"].sum()
-    top_event, top_val = ev.idxmax(), int(ev.max())
+    top_event = ev.idxmax()
+    top_val = int(ev.loc[top_event])          # signed; a large loss is not "more than 50%" of a positive total
     share = top_val / total
     bucket_fires = (n_rest == 0) or not loo_c > 0     # no contracts left counts as not strictly positive
     out.update(evaluated=True, best_bucket=bucket_label(best), loo_mean_c=loo_c, loo_contracts=n_rest,

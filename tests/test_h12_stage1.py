@@ -10,7 +10,7 @@ import pytest
 from h12 import guard, pull, simulate, stats, universe
 from h12.config import UNBLIND_NOT_BEFORE, Stage1Config
 from h12.fees import maker_fee_micro
-from h12.simulate import Trade, parse_trade, parse_ts_us, simulate_market
+from h12.simulate import Trade, event_anchors, parse_trade, parse_ts_us, simulate_market
 from h12.stage1 import analyse, main
 
 NY = ZoneInfo("America/New_York")
@@ -72,15 +72,61 @@ def test_missing_close_time():
     assert simulate_market("M", [], None, "include").status == "no_close_time"
 
 
-def test_parse_trade_prefers_outcome_side_and_exact_price():
+def test_parse_trade_uses_outcome_side_only_and_exact_price():
     raw = {"trade_id": "a", "created_time": "2026-11-09T19:00:00.123456Z", "yes_price_dollars": "0.3700",
            "count_fp": "0.28", "taker_side": "no", "taker_outcome_side": "yes", "is_block_trade": False}
     t = parse_trade(raw)
     assert t.taker_yes and t.yes_micro == 370_000 and t.ts_us % 1_000_000 == 123_456
-    del raw["taker_outcome_side"]
-    assert not parse_trade(raw).taker_yes
+    # A9: taker_side is not a fallback, even when it says yes. Sell-NO is taker_outcome_side yes.
     with pytest.raises(ValueError):
-        parse_trade({**raw, "taker_side": None})
+        parse_trade({**raw, "taker_outcome_side": None, "taker_side": "yes"})
+
+
+def test_buy_yes_and_sell_no_fill_and_zero_size_does_not():
+    quote = [tr(1, ENTRY - 1, 0.40)]
+    buy_yes = Trade("buy", ENTRY + 5, 600_000, "0.01", True, False)
+    sell_no = parse_trade({"trade_id": "sellno", "created_time": "2026-11-09T19:00:01Z", "yes_price_dollars": "0.6000",
+                           "count_fp": "2.00", "taker_side": "no", "taker_outcome_side": "yes"})
+    assert sell_no.taker_yes
+    assert simulate_market("M", quote + [buy_yes], CLOSE, "include").status == "placed_filled"
+    assert simulate_market("M", quote + [sell_no], CLOSE, "include").fill_trade_id == "sellno"
+    zero = Trade("zero", ENTRY + 5, 600_000, "0", True, False)
+    assert simulate_market("M", quote + [zero], CLOSE, "include").status == "placed_unfilled"
+
+
+def test_event_anchor_is_latest_entry_and_earliest_cutoff_with_4h_sensitivity():
+    early, late = CLOSE, CLOSE + 30 * 60 * 1_000_000
+    a = event_anchors([early, late])
+    assert a["entry_us"] == late - 25 * H
+    assert a["cutoff_us"] == early - 2 * H
+    assert a["sensitivity_cutoff_us"] == early - 4 * H
+    entry, cut, sens = a["entry_us"], a["cutoff_us"], a["sensitivity_cutoff_us"]
+    assert entry < sens < cut
+    quote = [tr(1, entry, 0.40)]
+    between = tr(2, early - 3 * H, 0.60)
+    primary = simulate_market("M", quote + [between], block_trades="include", entry_us=entry, cutoff_us=cut,
+                              sensitivity_cutoff_us=sens)
+    assert primary.status == "placed_filled" and primary.fill_trade_id == "t2"
+    assert primary.sensitivity_status == "placed_unfilled"
+    both = tr(3, early - 5 * H, 0.55)
+    g = simulate_market("M", quote + [both, between], block_trades="include", entry_us=entry, cutoff_us=cut,
+                        sensitivity_cutoff_us=sens)
+    assert g.fill_trade_id == "t3" and g.sensitivity_fill_trade_id == "t3"
+    # A wide gap: entry is after the earliest cutoff, so nothing can fill, but the quote at entry still counts.
+    far = event_anchors([early, early + 30 * 24 * H])
+    assert far["entry_us"] > far["cutoff_us"]
+    wide = simulate_market("M", [tr(1, far["entry_us"], 0.40), tr(2, far["cutoff_us"] - 1, 0.90)],
+                           block_trades="include", entry_us=far["entry_us"], cutoff_us=far["cutoff_us"],
+                           sensitivity_cutoff_us=far["sensitivity_cutoff_us"])
+    assert wide.status == "placed_unfilled" and wide.y0_micro == 400_000 and wide.sensitivity_status == "placed_unfilled"
+
+
+def test_fill_ties_take_the_earlier_trade_id():
+    base = [tr(1, ENTRY - 1, 0.40)]
+    later_id = Trade("t9", ENTRY + 10, 600_000, "1", True, False)
+    earlier_id = Trade("t2", ENTRY + 10, 700_000, "1", True, False)
+    f = simulate_market("M", base + [later_id, earlier_id], CLOSE, "include")
+    assert f.fill_trade_id == "t2"
 
 
 # ------------------------------------------------------------------ fees and P&L
@@ -151,6 +197,18 @@ def test_concentration_leave_one_bucket_out_and_event_share():
     assert c["evaluated"] and not c["fires"] and c["loo_mean_c"] > 0
 
 
+def test_concentration_uses_signed_share_exact_half_and_lower_bucket_on_a_tie():
+    # Four +$40 events and one -$60 event. Total +$100. The loss is 60% in absolute value and does not fire.
+    rows = [(f"P{i}", "S", 150_000 + 100_000 * i, 40_000_000) for i in range(4)] + [("NEG", "S", 650_000, -60_000_000)]
+    c = stats.concentration(frame(rows))
+    assert c["evaluated"] and c["top_event_share"] == pytest.approx(0.4) and not c["event_clause_fires"]
+    # Exactly 50% does not kill. The two buckets tie, so the lower YES-price bucket is the one removed.
+    half = [("A", "S", 250_000, 50_000_000), ("B", "S", 550_000, 50_000_000)]
+    c = stats.concentration(frame(half))
+    assert c["top_event_share"] == pytest.approx(0.5) and not c["event_clause_fires"]
+    assert c["best_bucket"] == "20-30c" and not c["bucket_clause_fires"]
+
+
 def test_concentration_not_evaluated_when_total_not_positive_and_single_bucket_is_undefined():
     c = stats.concentration(frame([("E1", "S", 450_000, -10_000)]))
     assert not c["evaluated"] and not c["fires"]
@@ -217,12 +275,12 @@ def test_cli_refuses_without_flag_before_date_and_without_tag(tmp_path):
 
 def test_unresolved_config_refuses(tmp_path):
     cfg = Stage1Config()
-    assert set(cfg.unresolved()) == {"block_trades", "bootstrap_population", "week_basis", "fee_precision"}
+    assert set(cfg.unresolved()) == {"block_trades", "bootstrap_population", "week_basis"}
     with pytest.raises(SystemExit):
         cfg.require_resolved()
     with pytest.raises(ValueError):
         Stage1Config(block_trades="sometimes").require_resolved()
-    Stage1Config("include", "filled_events", "event_date", "cent").require_resolved()
+    Stage1Config("include", "filled_events", "event_date", None).require_resolved()
     p = tmp_path / "c.json"
     p.write_text('{"bogus": 1}')
     with pytest.raises(ValueError):
@@ -330,10 +388,28 @@ def test_fetch_universe_counts_and_never_stores_outcomes(tmp_path):
     assert s["events_by_window"] == {"dev": 1, "future": 1, "holdout_R": 1, "undated": 1}
     assert s["undated_markets_listed"] == 1 and s["undated_markets_closing_in_holdout_range"] == 1
     assert s["close_lag_vs_event_max"]["max_s"] == 1800.0
+    u = mk[mk["in_universe"]]
+    assert u["entry_us"].nunique() == 1
+    assert int(u["latest_close_us"].iloc[0]) == parse_ts_us("2026-11-10T20:30:00Z")
+    assert int(u["entry_us"].iloc[0]) == parse_ts_us("2026-11-10T20:30:00Z") - 25 * H
+    assert int(u["cutoff_us"].iloc[0]) == parse_ts_us("2026-11-10T20:00:00Z") - 2 * H
+    assert int(u["sensitivity_cutoff_us"].iloc[0]) == parse_ts_us("2026-11-10T20:00:00Z") - 4 * H
+    excluded = set(mk.loc[~mk["in_universe"], "exclusion"])
+    assert "window_future" in excluded and "window_undated" in excluded
     assert man["universe_hash"] == universe.universe_hash(mk) and len(man["universe_hash"]) == 64
     cols = set(mk.columns) | set(events.columns)
     assert not {"result", "settlement_value_dollars", "settlement_ts", "last_price_dollars", "yes_bid_dollars"} & cols
     assert "SYNTHETIC" not in mk.to_csv()
+
+
+def test_anchors_ignore_unsettled_close_times():
+    settled = {"status": "finalized", "close_time": "2026-11-10T20:00:00Z"}
+    later = {"status": "settled", "close_time": "2026-11-10T20:30:00Z"}
+    active = {"status": "active", "close_time": "2026-12-20T20:00:00Z"}
+    a = universe.anchors_for_markets([settled, later, active])
+    assert a["latest_close_us"] == parse_ts_us("2026-11-10T20:30:00Z")
+    assert a["earliest_close_us"] == parse_ts_us("2026-11-10T20:00:00Z")
+    assert universe.anchors_for_markets([active])["entry_us"] is None
 
 
 # ------------------------------------------------------------------ puller
@@ -375,6 +451,19 @@ def test_pull_window_stops_two_hours_before_close_and_paginates():
     assert max_ts == parse_ts_us("2026-11-09T10:00:00Z") // 1_000_000 + 1
 
 
+def test_pull_window_covers_entry_when_event_closes_are_weeks_apart():
+    early = parse_ts_us("2026-11-09T12:00:00Z")
+    a = event_anchors([early, early + 30 * 24 * H])
+    assert a["entry_us"] > a["cutoff_us"]
+    tier = parse_ts_us("2026-10-07T00:00:00Z")
+    c = FakeKalshi(trades={("M", "live"): []})
+    pull.fetch_market_trades(c, "M", "2026-10-30T00:00:00Z", "2026-11-09T12:00:00Z", tier,
+                             entry_us=a["entry_us"], fill_cutoff_us=a["cutoff_us"])
+    max_ts = c.calls[0][1]["max_ts"]
+    per_market_end = (early - 2 * H) // 1_000_000 + 1
+    assert max_ts >= a["entry_us"] // 1_000_000 and max_ts > per_market_end
+
+
 def test_pull_all_resumes_and_roundtrips(tmp_path):
     cutoff = parse_ts_us("2026-10-07T00:00:00Z")
     c = FakeKalshi(trades={("M", "live"): [raw_trade(1, "2026-11-01T00:00:00Z", yes="0.42")]})
@@ -409,3 +498,20 @@ def test_analyse_end_to_end_synthetic():
     assert "## Verdict: **" in text and "Stage 1 can only kill" in text
     # all_events population and entry-date weeks also run
     analyse(pd.DataFrame(rows), pd.DataFrame(settle), Stage1Config("exclude", "all_events", "entry_date", "direct"), None, {})
+
+
+def test_cent_fee_decides_and_4h_cutoff_does_not(tmp_path):
+    rows, settle = [], []
+    for i in range(8):
+        tk = f"M{i}"
+        rows.append({"ticker": tk, "status": "placed_filled", "sensitivity_status": "placed_unfilled",
+                     "entry_us": ENTRY, "y0_micro": 500_000, "q_micro": 500_000,
+                     "event_ticker": f"KXSYN-26NOV{i + 1:02d}", "series_ticker": "KXSYNMENTION",
+                     "fee_type": "quadratic_with_maker_fees", "fee_multiplier": 1})
+        settle.append({"ticker": tk, "result": "no"})
+    text = analyse(pd.DataFrame(rows), pd.DataFrame(settle), Stage1Config("include", "filled_events", "event_date", "direct"),
+                   None, {"git_sha": "synthetic"})
+    assert "| event (headline) | 8 | 8 | +49.00c |" in text
+    assert "Direct-member mean +49.56c" in text
+    assert "4h cutoff sensitivity" in text and "does not decide" in text
+    assert "## Verdict: **KILLED**" in text and "UNDEFINED" not in text.split("## Concentration")[0]

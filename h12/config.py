@@ -1,9 +1,8 @@
-"""Frozen stage 1 constants (pre-registration H12, PR #4 head da0ca67) and the run configuration.
+"""Frozen stage 1 constants (pre-registration H12, PR #4 head eef3931) and the run configuration.
 
 Everything in the first block is copied from the pre-registration and must not be tuned.
-`Stage1Config` carries only the choices the pre-registration leaves open. They default to None, and
-`require_resolved()` refuses to run the steps that depend on them until someone decides (see docs/h12-stage1.md,
-"Open ambiguities"). The code never picks them silently.
+`Stage1Config` carries the choices that are still open (A2, A3, A4). They default to None, and
+`require_resolved()` refuses to run until someone sets them. A5 is resolved: cent rounding decides.
 """
 from __future__ import annotations
 
@@ -13,7 +12,7 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-PREREG = "research/preregistrations/H12.md, PR #4 head da0ca67 (6 Dec 2026)"
+PREREG = "research/preregistrations/H12.md, PR #4 head eef3931 (7 Dec 2026)"
 LOCK_TAG = "prereg-H12-v1"
 NY = ZoneInfo("America/New_York")
 
@@ -22,9 +21,13 @@ HOLDOUT_START = date(2026, 10, 7)
 # The task brief: the settlement join refuses to run before this moment.
 UNBLIND_NOT_BEFORE = datetime(2026, 12, 11, 0, 0, tzinfo=NY)
 
-# Section 4: stage 1 entry and fill cutoff, both relative to the market's own settled close_time.
+# Section 4 at eef3931. Both offsets are from the event, not from each market's own close_time.
+# Entry: the event's latest settled close_time minus 25 hours.
+# Fill cutoff: the event's earliest settled close_time minus 2 hours.
+# The minus 4 hour cutoff is a sensitivity only and does not decide the stage-1 kill.
 ENTRY_OFFSET = timedelta(hours=25)
 FILL_CUTOFF_OFFSET = timedelta(hours=2)
+SENSITIVITY_CUTOFF_OFFSET = timedelta(hours=4)
 
 # Section 2: entry YES price band, inclusive, in micro-dollars (1e-6 dollars, exact integer arithmetic).
 MICRO = 1_000_000
@@ -61,7 +64,9 @@ class Stage1Config:
     fee_precision: str | None = None           # only matters if a series ever has a maker multiplier
 
     def unresolved(self) -> list[str]:
-        return [f.name for f in fields(self) if getattr(self, f.name) is None]
+        # A5 (fee_precision) is resolved in PR #4 at eef3931: cent rounding decides,
+        # and direct-member rounding is reported beside it. It is not a run blocker.
+        return [f.name for f in fields(self) if f.name != "fee_precision" and getattr(self, f.name) is None]
 
     def require_resolved(self) -> None:
         bad = [k for k, v in asdict(self).items() if v is not None and v not in CHOICES[k]]

@@ -131,7 +131,11 @@ def cmd_pull(a, now=None, tag_time="auto") -> int:
     mk = _load_universe(out)
     manifest = json.loads((out / "universe_manifest.json").read_text())
     cutoff_us = simulate.parse_ts_us(manifest["historical_cutoff"]["trades_created_ts"])
-    rows = mk[["ticker", "open_time", "close_time"]].to_dict("records")
+    keep = ["ticker", "open_time", "close_time"]
+    for col in ("entry_us", "cutoff_us"):
+        if col in mk.columns:
+            keep.append(col)
+    rows = mk[keep].to_dict("records")
     print(pull.pull_all(make_client, rows, cutoff_us, out, workers=a.workers))
     return 0
 
@@ -147,8 +151,13 @@ def cmd_simulate(a, now=None, tag_time="auto") -> int:
         trades = pull.read_market(out, r.ticker)
         if trades is None:
             raise SystemExit(f"trades missing for {r.ticker}; run pull-trades first")
-        close = simulate.parse_ts_us(r.close_time) if r.close_time else None
-        f = simulate.simulate_market(r.ticker, trades, close, cfg.block_trades)
+        entry, cutoff, sens = getattr(r, "entry_us", None), getattr(r, "cutoff_us", None), getattr(r, "sensitivity_cutoff_us", None)
+        if entry is None or cutoff is None or pd.isna(entry) or pd.isna(cutoff):
+            f = simulate.simulate_market(r.ticker, trades, None, cfg.block_trades)
+        else:
+            sens_us = None if sens is None or pd.isna(sens) else int(sens)
+            f = simulate.simulate_market(r.ticker, trades, block_trades=cfg.block_trades, entry_us=int(entry),
+                                         cutoff_us=int(cutoff), sensitivity_cutoff_us=sens_us)
         rows.append({**f.row(), "event_ticker": r.event_ticker, "series_ticker": r.series_ticker,
                      "fee_type": r.fee_type, "fee_multiplier": r.fee_multiplier})
     fills = pd.DataFrame(rows)
@@ -170,6 +179,16 @@ def fetch_settlements(client, events: list[str]) -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
+def _attach_pnl(df: pd.DataFrame, precision: str) -> pd.DataFrame:
+    """A5: the deciding precision is cent. Direct-member rounding is computed only to be reported."""
+    out = df.copy()
+    out["fee_micro"] = [maker_fee_micro(int(q), ft, fm, precision) for q, ft, fm in
+                        zip(out["q_micro"], out["fee_type"], out["fee_multiplier"])]
+    out["pnl_micro"] = [stats.pnl_micro(int(q), r, int(fe)) for q, r, fe in
+                        zip(out["q_micro"], out["result"], out["fee_micro"])]
+    return out
+
+
 def analyse(fills: pd.DataFrame, settle: pd.DataFrame, cfg: Stage1Config, mk: pd.DataFrame, meta: dict) -> str:
     """Join settlements to simulated fills and produce the stage 1 report. Pure function, used by tests."""
     s = settle.drop_duplicates("ticker").set_index("ticker")["result"]
@@ -177,10 +196,7 @@ def analyse(fills: pd.DataFrame, settle: pd.DataFrame, cfg: Stage1Config, mk: pd
     placed = f[f["status"].isin(["placed_filled", "placed_unfilled"])]
     bad = placed[~placed["result"].isin(["yes", "no"])]
     good = placed[placed["result"].isin(["yes", "no"])]
-    filled = good[good["status"] == "placed_filled"].copy()
-    filled["fee_micro"] = [maker_fee_micro(int(q), ft, fm, cfg.fee_precision) for q, ft, fm in
-                           zip(filled["q_micro"], filled["fee_type"], filled["fee_multiplier"])]
-    filled["pnl_micro"] = [stats.pnl_micro(int(q), r, int(fe)) for q, r, fe in zip(filled["q_micro"], filled["result"], filled["fee_micro"])]
+    filled = _attach_pnl(good[good["status"] == "placed_filled"], "cent")
     entry = pd.to_datetime(filled["entry_us"], unit="us", utc=True).dt.tz_convert(NY)
     ev_date = pd.to_datetime(filled["event_ticker"].map(lambda t: universe.parse_event_date(t)))
     basis = entry if cfg.week_basis == "entry_date" else ev_date
@@ -193,6 +209,11 @@ def analyse(fills: pd.DataFrame, settle: pd.DataFrame, cfg: Stage1Config, mk: pd
     sens = {"series": stats.interval(filled, "series_ticker", all_se), "calendar week": stats.interval(filled, "week")}
     conc = stats.concentration(filled)
     ver = stats.verdict(head, conc)
+    direct_rows = _attach_pnl(good[good["status"] == "placed_filled"], "direct")
+    direct_iv = stats.interval(direct_rows, "event_ticker", all_ev)
+    cutoff_4h = None
+    if "sensitivity_status" in filled.columns:
+        cutoff_4h = stats.interval(filled[filled["sensitivity_status"] == "placed_filled"], "event_ticker")
 
     def split(col):
         g = filled.groupby(col).agg(contracts=("pnl_micro", "size"), mean_c=("pnl_micro", lambda x: 100 * x.mean() / 1e6),
@@ -202,7 +223,8 @@ def analyse(fills: pd.DataFrame, settle: pd.DataFrame, cfg: Stage1Config, mk: pd
     blind = {"F1": len(placed) / max(len(f), 1), "F2": (placed["status"] == "placed_filled").mean() if n_placed else float("nan")}
     dq = {"dropped": int(len(bad)), "dropped_by_result": bad["result"].fillna("missing").value_counts().to_dict(),
           "F4_c": 100 * filled["pnl_micro"].sum() / 1e6 / n_placed if n_placed else float("nan")}
-    return report.unblinded_report(meta, head, sens, conc, ver, dq, split("family"), split("month"), blind)
+    return report.unblinded_report(meta, head, sens, conc, ver, dq, split("family"), split("month"), blind,
+                                   cutoff_4h=cutoff_4h, direct_fee=direct_iv)
 
 
 def cmd_unblind(a, now=None, tag_time="auto") -> int:
