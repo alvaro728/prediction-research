@@ -4,11 +4,12 @@ from datetime import datetime, timedelta, timezone
 from collectors.h13 import (
     CORE_SERIES,
     H13Collector,
-    NY,
     coverage_report,
     expected_slots,
-    in_series_window,
-    qualifies,
+    f5_ceiling_if_h1_slots_skipped,
+    iso_week_bounds,
+    market_in_window,
+    series_due,
 )
 from prlib.kalshi import KalshiError
 from recorder.record_15m import rest_client
@@ -19,152 +20,177 @@ def utc(y, m, d, hh, mm, ss=0):
     return datetime(y, m, d, hh, mm, ss, tzinfo=timezone.utc)
 
 
-def test_windows_follow_new_york_including_dst_and_midnight():
-    # 2026-12-06 18:07:30 UTC is 13:07:30 EST. High and rain are in; TSA daily is not.
-    winter = utc(2026, 12, 6, 18, 7, 30)
-    assert in_series_window("KXHIGHNY", winter)
-    assert in_series_window("KXRAIN", winter)
-    assert in_series_window("KXTSAW", winter)
-    assert in_series_window("KXYTVIEWSW", winter)
-    assert not in_series_window("KXTSAD", winter)
-    # 12:00 ET starts the high window. 11:59 does not. July is EDT (UTC-4).
-    assert in_series_window("KXHIGHNY", utc(2026, 7, 4, 16, 0))
-    assert not in_series_window("KXHIGHNY", utc(2026, 7, 4, 15, 59))
-    # Crosses midnight through the ~01:00 ET close, and stops at 02:00.
-    assert in_series_window("KXHIGHNY", utc(2026, 12, 7, 6, 30))
-    assert not in_series_window("KXHIGHNY", utc(2026, 12, 7, 7, 0))
-    assert "KXYTVIEWSW" in CORE_SERIES
-
-
-def test_qualification_is_thinner_side_notional():
-    assert qualifies(0.40, 0.46, 200, 200, 50)
-    assert not qualifies(0.40, 0.46, 10, 200, 50)  # 0.40 * 10 = $4
-    assert not qualifies(0.40, 0.40, 500, 500, 50)  # locked, not two-sided
-    assert not qualifies(0.50, 0.55, None, 100, 50)
-    assert not qualifies(0, 0.55, 100, 100, 50)
+def _market(ticker, bid, ask, close, **extra):
+    return {
+        "ticker": ticker,
+        "yes_bid_dollars": None if bid is None else f"{bid:.4f}",
+        "yes_ask_dollars": None if ask is None else f"{ask:.4f}",
+        "yes_bid_size_fp": "200",
+        "yes_ask_size_fp": "200",
+        "close_time": close,
+        "status": "open",
+        "strike_type": "greater",
+        "floor_strike": 54,
+        "rules_primary": "settles on the named source",
+        **extra,
+    }
 
 
 class FakeKalshi:
-    def __init__(self, markets, books=None, fail=None):
-        self._markets = markets
+    def __init__(self, events, books=None, fail=None):
+        self._events = events
         self._books = books or {}
         self.fail = fail
         self.calls = []
 
-    def markets(self, **kwargs):
-        self.calls.append(("markets", kwargs.get("series_ticker")))
-        if self.fail and kwargs.get("series_ticker") in self.fail:
-            raise KalshiError("GET /markets -> HTTP 429", "http_429")
-        return iter(self._markets.get(kwargs.get("series_ticker"), []))
+    def events(self, **kwargs):
+        series = kwargs.get("series_ticker")
+        self.calls.append(("events", series, kwargs.get("with_nested_markets"), kwargs.get("status")))
+        if self.fail and series in self.fail:
+            raise KalshiError("GET /events -> HTTP 429", "http_429")
+        return iter(self._events.get(series, []))
 
     def orderbook(self, ticker, depth=None):
         self.calls.append(("book", ticker))
         return self._books.get(ticker, {"yes_dollars": [["0.4000", "200"]], "no_dollars": [["0.5400", "200"]]})
 
 
-def _market(ticker, bid, ask, bid_size, ask_size):
-    return {
-        "ticker": ticker,
-        "event_ticker": "KXHIGHNY-26DEC06",
-        "yes_bid_dollars": f"{bid:.4f}",
-        "yes_ask_dollars": f"{ask:.4f}",
-        "yes_bid_size_fp": str(bid_size),
-        "yes_ask_size_fp": str(ask_size),
-        "close_time": "2026-12-07T06:00:00Z",
-        "status": "open",
-    }
+def test_windows_follow_the_prereg_and_each_markets_close():
+    # Sunday 6 Dec 2026. KXTSAW closes 23:59 EST that night (04:59 UTC Monday).
+    tsaw_close = "2026-12-07T04:59:00Z"
+    assert not market_in_window("KXTSAW", _market("KXTSAW-26DEC06", 0.4, 0.5, tsaw_close), utc(2026, 12, 6, 9, 59))
+    assert market_in_window("KXTSAW", _market("KXTSAW-26DEC06", 0.4, 0.5, tsaw_close), utc(2026, 12, 6, 10, 0))
+    assert not market_in_window("KXTSAW", _market("KXTSAW-26DEC06", 0.4, 0.5, tsaw_close), utc(2026, 12, 5, 18, 0))
+    assert not market_in_window("KXTSAW", _market("KXTSAW-26DEC06", 0.4, 0.5, tsaw_close), utc(2026, 12, 7, 4, 59))
+
+    # KXTSAD: 05:00 New York on the close's New York date, not the previous afternoon, not until noon.
+    tsad_close = "2026-12-07T11:59:00Z"  # 06:59 EST
+    assert market_in_window("KXTSAD", _market("KXTSAD-26DEC06", 0.4, 0.5, tsad_close), utc(2026, 12, 7, 10, 0))
+    assert not market_in_window("KXTSAD", _market("KXTSAD-26DEC06", 0.4, 0.5, tsad_close), utc(2026, 12, 7, 9, 59))
+    assert not market_in_window("KXTSAD", _market("KXTSAD-26DEC06", 0.4, 0.5, tsad_close), utc(2026, 12, 6, 18, 0))
+    assert not market_in_window("KXTSAD", _market("KXTSAD-26DEC06", 0.4, 0.5, tsad_close), utc(2026, 12, 7, 11, 59))
+
+    # KXHIGHNY: 10:00 EST, including in July when 10:00 EDT is earlier.
+    high_close = "2026-07-05T05:00:00Z"  # 01:00 EDT
+    high = _market("KXHIGHNY-26JUL04-T80", 0.4, 0.5, high_close)
+    assert not market_in_window("KXHIGHNY", high, utc(2026, 7, 4, 14, 59))
+    assert market_in_window("KXHIGHNY", high, utc(2026, 7, 4, 15, 0))
+    assert market_in_window("KXHIGHNY", high, utc(2026, 7, 5, 4, 59))
+    assert not market_in_window("KXHIGHNY", high, utc(2026, 7, 5, 5, 0))
+
+    # Winter close 01:00 EST is 06:00 UTC, still inside, and 10:00 EST is 15:00 UTC.
+    winter_close = "2026-12-07T06:00:00Z"
+    winter = _market("KXHIGHNY-26DEC06-T54", 0.4, 0.5, winter_close)
+    assert not market_in_window("KXHIGHNY", winter, utc(2026, 12, 6, 14, 59))
+    assert market_in_window("KXHIGHNY", winter, utc(2026, 12, 6, 15, 0))
+    assert market_in_window("KXHIGHNY", winter, utc(2026, 12, 7, 5, 59))
+    assert not market_in_window("KXHIGHNY", winter, utc(2026, 12, 7, 6, 0))
+
+    # KXRAIN Los Angeles uses Pacific standard time, not Eastern.
+    lax_close = "2026-12-07T09:00:00Z"  # 01:00 PST
+    lax = _market("KXRAIN-26DEC06-LAX", 0.4, 0.5, lax_close)
+    assert not market_in_window("KXRAIN", lax, utc(2026, 12, 6, 17, 59))
+    assert market_in_window("KXRAIN", lax, utc(2026, 12, 6, 18, 0))
+
+    # KXYTVIEWSW: Monday after the proxy publication, through close. Not the prior Sunday.
+    yt_close = "2026-12-08T15:00:00Z"
+    yt = _market("KXYTVIEWSW-KAT26DEC06-21.0M", 0.4, 0.5, yt_close)
+    assert not market_in_window("KXYTVIEWSW", yt, utc(2026, 12, 6, 18, 0))
+    assert market_in_window("KXYTVIEWSW", yt, utc(2026, 12, 7, 5, 0))
+    assert not market_in_window("KXYTVIEWSW", yt, utc(2026, 12, 8, 15, 0))
+    assert "KXYTVIEWSW" in CORE_SERIES
 
 
-def test_poll_writes_tob_heartbeat_and_one_full_book(tmp_path):
+def test_skipping_h1_slots_fails_f5_and_iso_weeks_are_utc():
+    assert f5_ceiling_if_h1_slots_skipped() < 0.95
+    assert f5_ceiling_if_h1_slots_skipped() == (900 - 140) / 900
+    start, end = iso_week_bounds(utc(2026, 12, 6, 18, 0))
+    assert start == utc(2026, 11, 30, 0, 0)
+    assert end - start == timedelta(days=7)
+    assert start.weekday() == 0
+
+
+def test_poll_uses_events_and_rotates_books_without_calling_a_market_qualified(tmp_path):
     moment = utc(2026, 12, 6, 18, 7, 30)
+    assert series_due("KXHIGHNY", moment)
     assert not h1_priority(moment.timestamp(), pre=120, grace=20)
-    markets = {
-        "KXHIGHNY": [
-            _market("KXHIGHNY-26DEC06-T54", 0.40, 0.46, 200, 200),
-            _market("KXHIGHNY-26DEC06-T60", 0.10, 0.20, 10, 10),
-        ]
-    }
-    fake = FakeKalshi(markets)
+    close = "2026-12-07T06:00:00Z"
+    good = _market("KXHIGHNY-26DEC06-T54", 0.40, 0.46, close)
+    crossed = _market("KXHIGHNY-26DEC06-T60", 0.70, 0.40, close)
+    fake = FakeKalshi({"KXHIGHNY": [{"event_ticker": "KXHIGHNY-26DEC06", "markets": [good, crossed]}]})
     collector = H13Collector(fake, tmp_path, series=("KXHIGHNY",), clock=lambda: moment.timestamp())
     rows = collector.poll_once(moment.timestamp())
-    kinds = [row["kind"] for row in rows]
-    assert kinds.count("tob") == 2
-    assert kinds.count("book") == 1
-    assert any(row["kind"] == "heartbeat" and row["ok"] and row["n_qualified"] == 1 and row["n_books"] == 1 for row in rows)
-    day = "2026-12-06"
-    lines = (tmp_path / "jsonl" / f"{day}.jsonl").read_text().splitlines()
-    assert len(lines) >= 3
-    beats = [json.loads(line) for line in (tmp_path / "heartbeat.jsonl").read_text().splitlines()]
-    assert beats[-1]["series"] == "KXHIGHNY"
-    parquet = list((tmp_path / "parquet").rglob("*.parquet"))
-    assert parquet, "polars should flush a date/series partition"
-    assert (tmp_path / "alive.json").is_file()
-    assert (tmp_path / "installed_at").is_file()
-    assert ("book", "KXHIGHNY-26DEC06-T54") in fake.calls
+    assert fake.calls[0][0] == "events"
+    assert fake.calls[0][2] == "true"
+    tobs = [row for row in rows if row["kind"] == "tob"]
+    assert len(tobs) == 2
+    assert all(row["qualified"] is None and row["filled_in"] is False for row in tobs)
+    crossed_row = next(row for row in tobs if row["ticker"].endswith("T60"))
+    assert crossed_row["crossed"] is True and crossed_row["breaks_episode"] is True
+    assert crossed_row["yes_bid_dollars"] == 0.70 and crossed_row["yes_ask_dollars"] == 0.40
+    assert [row["kind"] for row in rows].count("book") == 1
     assert ("book", "KXHIGHNY-26DEC06-T60") not in fake.calls
+    beat = next(row for row in rows if row["kind"] == "heartbeat")
+    assert beat["ok"] is True and beat["polled"] is True and beat["breaks_episode"] is True
 
 
-def test_priority_window_yields_without_calling_kalshi(tmp_path):
+def test_h1_window_still_polls_top_of_book_and_skips_full_books(tmp_path):
     moment = utc(2026, 12, 6, 18, 14, 30)
     assert h1_priority(moment.timestamp(), pre=120, grace=20)
-    assert in_series_window("KXTSAW", moment)
-    fake = FakeKalshi({})
-    collector = H13Collector(fake, tmp_path, series=("KXTSAW",), clock=lambda: moment.timestamp())
+    assert series_due("KXHIGHNY", moment)
+    close = "2026-12-07T06:00:00Z"
+    fake = FakeKalshi({"KXHIGHNY": [{"event_ticker": "KXHIGHNY-26DEC06",
+                                     "markets": [_market("KXHIGHNY-26DEC06-T54", 0.40, 0.46, close)]}]})
+    collector = H13Collector(fake, tmp_path, series=("KXHIGHNY",), clock=lambda: moment.timestamp())
     rows = collector.poll_once(moment.timestamp())
-    assert fake.calls == []
-    assert rows[0]["yielded"] is True and rows[0]["ok"] is True
+    assert any(call[0] == "events" for call in fake.calls)
+    assert not any(call[0] == "book" for call in fake.calls)
+    beat = next(row for row in rows if row["kind"] == "heartbeat")
+    assert beat["ok"] is True and beat["polled"] is True and beat["yield_mode"] == "tob_only"
+    assert beat["n_books"] == 0 and any(row["kind"] == "tob" for row in rows)
 
 
-def test_429_is_a_failed_heartbeat(tmp_path):
-    moment = utc(2026, 12, 6, 18, 7, 30)
+def test_api_error_is_logged_and_not_filled(tmp_path):
+    moment = utc(2026, 12, 7, 10, 30)
+    assert series_due("KXTSAD", moment)
     fake = FakeKalshi({}, fail={"KXTSAD"})
-    # 15:07 UTC is 10:07 EST, inside the KXTSAD morning window and outside H1 priority.
-    moment = utc(2026, 12, 6, 15, 7, 30)
-    assert in_series_window("KXTSAD", moment)
-    assert not h1_priority(moment.timestamp(), pre=120, grace=20)
     collector = H13Collector(fake, tmp_path, series=("KXTSAD",), clock=lambda: moment.timestamp())
     rows = collector.poll_once(moment.timestamp())
-    assert rows[0]["ok"] is False
+    assert [row["kind"] for row in rows] == ["heartbeat"]
+    assert rows[0]["ok"] is False and "api_error" in rows[0]["break_reasons"]
+    assert rows[0]["filled_in"] is False
     assert "429" in rows[0]["error"]
 
 
-def test_coverage_excludes_h1_yields_and_flags_a_long_gap():
-    start = utc(2026, 12, 2, 18, 0)  # Wednesday afternoon, KXHIGHNY window
+def test_gap_over_45s_breaks_and_is_not_filled_in(tmp_path):
+    close = "2026-12-07T06:00:00Z"
+    first = utc(2026, 12, 6, 18, 0)
+    fake = FakeKalshi({"KXHIGHNY": [{"event_ticker": "KXHIGHNY-26DEC06",
+                                     "markets": [_market("KXHIGHNY-26DEC06-T54", 0.4, 0.5, close)]}]})
+    clock = {"t": first.timestamp()}
+    collector = H13Collector(fake, tmp_path, series=("KXHIGHNY",), clock=lambda: clock["t"])
+    collector.poll_once(clock["t"])
+    clock["t"] += 60
+    rows = collector.poll_once(clock["t"])
+    beat = next(row for row in rows if row["kind"] == "heartbeat")
+    assert beat["gap_s"] > 45 and "gap" in beat["break_reasons"] and beat["breaks_episode"]
+    heartbeats = [json.loads(line) for line in (tmp_path / "heartbeat.jsonl").read_text().splitlines()]
+    assert len(heartbeats) == 2
+
+
+def test_f5_counts_h1_window_polls_in_an_iso_week():
+    start = utc(2026, 12, 2, 15, 0)
     end = start + timedelta(hours=2)
-    slots = expected_slots("KXHIGHNY", start, end, pre=120, grace=20)
+    slots = expected_slots("KXHIGHNY", start, end)
     assert slots
-    assert all(not h1_priority(slot, pre=120, grace=20) for slot in slots)
-    beats = [{"kind": "heartbeat", "series": "KXHIGHNY", "ok": True, "yielded": False,
+    assert any(h1_priority(slot, pre=120, grace=20) for slot in slots)
+    beats = [{"kind": "heartbeat", "series": "KXHIGHNY", "ok": True, "polled": True,
               "scheduled_ts": slot, "recv_ts": slot} for slot in slots]
     report = coverage_report(beats, end, series_list=("KXHIGHNY",), installed_at=start)
-    row = report["series"]["KXHIGHNY"]
-    assert row["coverage_pct"] == 100
-    assert row["fault_over_30min"] is False
-    assert row["below_target"] is False
-
-    # Drop the middle 40 minutes of successes. Priority slices inside that hole
-    # are not accountable, and what remains is still over 30 minutes.
-    hole_lo = start + timedelta(minutes=20)
-    hole_hi = hole_lo + timedelta(minutes=40)
-    kept = [beat for beat in beats if not (hole_lo.timestamp() <= beat["recv_ts"] <= hole_hi.timestamp())]
-    holed = coverage_report(kept, end, series_list=("KXHIGHNY",), installed_at=start)
-    assert holed["series"]["KXHIGHNY"]["fault_over_30min"] is True
-    assert holed["series"]["KXHIGHNY"]["coverage_pct"] < 100
-
-    # A gap that is only the H1 priority window is not a fault, and those slots
-    # are not in the denominator.
-    priority_only = [beat for beat in beats if not h1_priority(beat["scheduled_ts"], pre=120, grace=20)]
-    same = coverage_report(priority_only, end, series_list=("KXHIGHNY",), installed_at=start)
-    assert same["series"]["KXHIGHNY"]["coverage_pct"] == 100
-    assert same["series"]["KXHIGHNY"]["fault_over_30min"] is False
-
-
-def test_install_time_does_not_charge_earlier_hours():
-    now = utc(2026, 12, 3, 18, 30)
-    report = coverage_report([], now, series_list=("KXTSAW",), installed_at=now - timedelta(seconds=30))
-    assert report["series"]["KXTSAW"]["expected"] < 5
-    assert report["series"]["KXTSAW"]["fault_over_30min"] is False
-    assert report["series"]["KXTSAW"]["below_target"] is False
+    assert report["week_kind"] == "iso_utc"
+    assert report["week_start_utc"].endswith("T00:00:00Z")
+    assert report["series"]["KXHIGHNY"]["coverage_pct"] == 100
+    assert report["f5_ceiling_if_h1_slots_skipped_pct"] < 95
 
 
 def test_rest_client_is_still_the_public_one_shot_recorder():

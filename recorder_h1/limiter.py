@@ -7,9 +7,10 @@ in a file so the H1 recorder, the H13 collector, and the scanner share it.
 
 Coinbase and Kraken calls are not Kalshi traffic and do not take a slot.
 During the last PR_H1_PRE_SECONDS of each UTC quarter-hour (default 120),
-plus PR_H1_GRACE_SECONDS after the boundary (default 20), only the H1 role
-may take a slot. That is when the 15-minute recorder needs one book poll
-per coin per second.
+plus PR_H1_GRACE_SECONDS after the boundary (default 20), H1 is uncapped
+apart from the 0.15s spacing. Every other role may take at most one request
+per second. That keeps the 15-minute book polls ahead of H13 without
+dropping H13's scheduled polls, which F5 counts.
 """
 from __future__ import annotations
 
@@ -67,6 +68,12 @@ def state_path(path: Path | None = None) -> Path:
     return Path(os.environ.get("PR_RATE_STATE", str(DEFAULT_STATE)))
 
 
+# During the H1 window, other roles may take at most one slot per second.
+# That keeps the 15-minute book polls ahead of H13 without deleting H13's
+# scheduled polls (F5 counts them).
+PRIORITY_NON_H1_PER_SEC = 1
+
+
 def _blank() -> dict:
     return {
         "next_ok": 0.0,
@@ -76,6 +83,7 @@ def _blank() -> dict:
         "errors": 0,
         "ok": 0,
         "max_cooldown": 0.0,
+        "recent": [],
     }
 
 
@@ -88,11 +96,15 @@ def _read(path: Path) -> dict:
         return _blank()
     base = _blank()
     for key in base:
-        if key in data:
-            try:
-                base[key] = float(data[key]) if key in {"next_ok", "cooldown", "max_cooldown"} else int(data[key])
-            except (TypeError, ValueError):
-                pass
+        if key == "recent" or key not in data:
+            continue
+        try:
+            base[key] = float(data[key]) if key in {"next_ok", "cooldown", "max_cooldown"} else int(data[key])
+        except (TypeError, ValueError):
+            pass
+    recent = data.get("recent")
+    if isinstance(recent, list):
+        base["recent"] = [item for item in recent if isinstance(item, (list, tuple)) and len(item) >= 2]
     return base
 
 
@@ -117,33 +129,56 @@ def _locked(path: Path, fn):
 
 
 def acquire(role: str, path: Path | None = None, sleep=time.sleep, clock=time.time) -> None:
-    """Block until this process may start one Kalshi request."""
+    """Block until this process may start one Kalshi request.
+
+    Outside the H1 window every role shares the 0.15s spacing. Inside it, H1
+    is unlimited apart from that spacing, and every other role is capped at
+    one request per second so a collector can still make its scheduled polls.
+    """
     path = state_path(path)
-    while role != "h1" and (remain := priority_remaining(clock())) > 0:
-        sleep(remain)
     spacing = min_spacing()
 
-    def reserve() -> float:
+    def reserve() -> tuple[float, bool]:
         data = _read(path)
         now = clock()
+        recent = []
+        for item in data.get("recent") or []:
+            try:
+                ts = float(item[0])
+            except (TypeError, ValueError):
+                continue
+            if now - ts < 2:
+                recent.append([ts, str(item[1])])
         if data["next_ok"] > now + CLOCK_STEP_RESET:
             # Wall clock stepped backwards. Do not stall the recorder for the old stamp.
             data["next_ok"] = now
+        if role != "h1" and h1_priority(now):
+            recent_others = [item for item in recent if item[1] != "h1" and now - item[0] < 1]
+            if len(recent_others) >= PRIORITY_NON_H1_PER_SEC:
+                oldest = min(item[0] for item in recent_others)
+                data["recent"] = recent
+                _write(path, data)
+                return max(0.05, 1.0 - (now - oldest)), False
         scheduled = max(now, data["next_ok"])
         data["next_ok"] = scheduled + spacing
         data["requests"] = int(data["requests"]) + 1
+        recent.append([scheduled, role])
+        data["recent"] = recent
         _write(path, data)
-        return max(0.0, scheduled - now)
+        return max(0.0, scheduled - now), True
 
-    try:
-        wait = _locked(path, reserve)
-    except OSError as error:
-        print(f"[limiter] budget file unavailable ({error}); role={role}", file=sys.stderr, flush=True)
-        if role != "h1":
-            sleep(spacing)
-        return
-    if wait > 0:
-        sleep(wait)
+    while True:
+        try:
+            wait, reserved = _locked(path, reserve)
+        except OSError as error:
+            print(f"[limiter] budget file unavailable ({error}); role={role}", file=sys.stderr, flush=True)
+            if role != "h1":
+                sleep(spacing)
+            return
+        if wait > 0:
+            sleep(wait)
+        if reserved:
+            return
 
 
 def report_429(path: Path | None = None, clock=time.time) -> float:

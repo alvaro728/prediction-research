@@ -55,23 +55,24 @@ def test_429_doubles_until_30s_and_success_clears_the_multiplier(tmp_path):
     assert report_429(path=path, clock=clock) == 2
 
 
-def test_non_h1_yields_through_the_priority_window(tmp_path, monkeypatch):
+def test_h13_is_capped_at_one_per_second_during_h1_priority(tmp_path, monkeypatch):
     monkeypatch.delenv("PR_H1_PRE_SECONDS", raising=False)
     monkeypatch.delenv("PR_H1_GRACE_SECONDS", raising=False)
     path = tmp_path / "rate.json"
-    # 800s into a quarter-hour: 100s left, plus 20s grace.
+    # 800s into a quarter-hour: inside the H1 window, 100s from the boundary.
     start = 1_000_700.0
     assert start % 900 == 800
-    assert priority_remaining(start, pre=120, grace=20) == 120
+    assert h1_priority(start, pre=120, grace=20)
     clock = Clock(start)
     acquire("h13", path=path, sleep=clock.sleep, clock=clock)
-    assert clock.t - start == pytest.approx(120)
-    assert not h1_priority(clock.t, pre=120, grace=20)
-
-    clock_h1 = Clock(start)
-    acquire("h1", path=tmp_path / "h1-only.json", sleep=clock_h1.sleep, clock=clock_h1)
-    # H1 does not wait out the window.
-    assert clock_h1.t == start
+    assert clock.t == start
+    acquire("h13", path=path, sleep=clock.sleep, clock=clock)
+    assert clock.t - start == pytest.approx(1.0, abs=0.25)
+    # H1 waits out the 0.15s spacing only, not the one-second non-H1 cap.
+    after = clock.t
+    clock_h1 = Clock(after)
+    acquire("h1", path=path, sleep=clock_h1.sleep, clock=clock_h1)
+    assert clock_h1.t - after == pytest.approx(0.15, abs=0.05)
 
 
 def test_kalshi_429_uses_the_shared_cooldown_only_when_enabled(tmp_path, monkeypatch):

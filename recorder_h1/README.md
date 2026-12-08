@@ -19,9 +19,11 @@ Command:
    doubling up to 30s, cleared in multiplier by the next success. H13 and the
    scanner take slots from the same file when `PR_RATE_BUDGET=1`. In the last
    120 seconds of each UTC quarter-hour, and for 20 seconds after the boundary,
-   only the H1 role may take a slot. That matches `--pre 120`: four coins need
-   about four book requests in each of those seconds, and anything else in
-   that window drops a slot (`book_gap` / `schedule_overrun`).
+   H1 is uncapped apart from the 0.15s spacing, and every other role is limited
+   to one request per second. H13 still takes its scheduled top-of-book poll
+   in that window (skipping it would fail F5) and does not take full books.
+   That matches `--pre 120`: four coins need about four book requests in each
+   of those seconds.
 2. About 8 seconds after each close, one `index_series` record per event from
    `GET /live_data/events/{event}?range=15min` (the official 1-second index
    series Kalshi charts).

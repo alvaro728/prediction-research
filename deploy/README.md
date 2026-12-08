@@ -85,13 +85,11 @@ A suspended VM freezes the process. On wake the recorder rechecks the wall clock
 
 ### H13 collector
 
-There is no `research/preregistrations/H13.md` in the repo. `collectors/h13.py` is a new collector. The conservative reading, and the assumptions, are in that file's docstring. Short version:
+`collectors/h13.py` follows the H13 draft pre-registration (section 4). The draft is not on main. `p` is not computed here: the Tier 1 / Tier 2 models are specified to live in `scanner/` and are not in this checkout. The collector stores raw top of book for every in-scope market every 15 seconds (`GET /events?series_ticker=...&status=open&with_nested_markets=true`) and full books on a rotation of at most four markets per poll, so `C * VWAP_ask >= $50` can be computed offline. `qualified` is left null.
 
-* Core series: KXTSAW, KXTSAD, KXHIGHNY, KXRAIN, and KXYTVIEWSW.
-* Every 15 seconds, during a per-series America/New_York window, one markets-list request per series (top of book). A market qualifies for a full book when both sides are present and the thinner side is at least $50 of premium (contracts times price). At most four full books per cycle.
-* JSONL under `data/h13/jsonl/YYYY-MM-DD.jsonl`, a `heartbeat.jsonl` used for coverage, and parquet partitions when polars imports.
-* Coverage for the current New York week ignores the H1 priority slots (they are yielded on purpose; counting them would make 95% impossible). A fault is more than 30 minutes of in-window, non-priority time with no successful poll. Accounting starts at install, not at Monday of a partial first week.
-* The same 0.15s budget and 429 cooldown as H1. H13's own loop also backs off after a failed poll (2s, doubling, cap 60s).
+Windows end at each market's `close_time`. KXTSAW opens Sunday 05:00 New York. KXTSAD opens 05:00 New York on the close's New York date. KXHIGHNY and KXRAIN open at 10:00 local standard time on the climate day (fixed EST/CST/MST/PST, not daylight time). KXYTVIEWSW opens on the Monday after a proxy for publication of the week's first daily view (Tuesday 00:00 New York, then the next Monday) because there is no YouTube feed in this process.
+
+F5 is successes over scheduled polls, per series, per ISO week in UTC. Dropping the H1 window (last 120s of each quarter-hour plus 20s) would cap that share at 84.4%, under the 95% bar, so those slots are still polled. Only the full-book rotation pauses then. Other roles may take at most one shared-budget slot per second in that window. An API error, a crossed book, a stale quote, or a gap over 45s is logged and breaks episodes. Missed polls are not filled in. A fault is still a hole longer than 30 minutes while the series was due.
 
 ```bash
 sudo systemctl status pr-h13-collector
