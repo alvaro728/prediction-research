@@ -18,7 +18,9 @@ python -m recorder.analyze "$capture_dir"
 ls -lh "$capture_dir"
 ```
 
-On macOS, run the recording command under `caffeinate -is` on AC power if the machine may sleep. A suspended host misses polls. The recorder rechecks UTC after a pause and does not send a burst to catch up. For a longer capture, omit `--windows` and `--max-runtime`. Stop with Ctrl-C or SIGTERM. The runtime limit requests a cooperative stop and in-flight HTTP requests may take a short time to finish. A bounded run that never finishes the requested book windows exits nonzero. Inspect settlement completeness independently from the process exit status. The analyzer is an existing H1 research tool and can have no eligible windows after a short capture.
+On macOS, run the recording command under `caffeinate -is` on AC power if the machine may sleep. A suspended host misses polls. The recorder rechecks UTC after a pause and does not send a burst to catch up. A laptop under `caffeinate` still misses windows when it suspends, and a GitHub Actions cron cannot be trusted inside the two-minute window. The always-on path is [the host guide](h1-recorder-host.md): a Docker image or a systemd unit for a small VPS or a Fly.io-style machine. That guide does not create a host.
+
+For a longer capture, omit `--windows` and `--max-runtime`. Stop with Ctrl-C or SIGTERM. The runtime limit requests a cooperative stop and in-flight HTTP requests may take a short time to finish. A bounded run that never finishes the requested book windows exits nonzero. Inspect settlement completeness independently from the process exit status. The analyzer is an existing H1 research tool and can have no eligible windows after a short capture. It also reports `no_ask_share`, the fraction of evaluated seconds with no ask on the leading side.
 
 ## Inspect the data
 

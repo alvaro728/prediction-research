@@ -1,0 +1,12 @@
+.git
+.venv
+venv
+data
+dashboard
+notebooks
+papers
+**/__pycache__
+**/.pytest_cache
+*.pem
+.env
+secrets

@@ -18,12 +18,23 @@ Two modes:
 
 Output: one JSONL file per UTC day under --out, e.g.
   data/raw/h1/2026-12-03.rest.jsonl
-Every line has "kind" and "recv_ts" (local unix seconds).
+Every line has "kind" and "recv_ts" (local unix seconds). A status.json
+heartbeat sits next to those files so a host can tell the process is alive
+between windows.
+
+Books in the 1-second loop are pluggable (`--books rest|ws|auto`). Public
+REST is the default and works with no key. `auto` uses the order-book
+WebSocket when a read-only key is in the environment, and otherwise stays
+on REST. After each window the public live index series is clipped and
+saved as kind "index". Several coins are polled together so one slow book
+does not consume the second.
 
 Run:
   python -m recorder.record_15m --coins BTC,ETH
+  python -m recorder.record_15m --books auto --coins BTC,ETH,SOL --out data/raw/h1
   python -m recorder.record_15m --mode ws --coins BTC,ETH,SOL,XRP,DOGE --5hz
 Stop with Ctrl-C. Leave it running on an always-on machine from week one.
+See docs/h1-recorder-host.md. Do not run this from GitHub Actions.
 """
 from __future__ import annotations
 
@@ -37,6 +48,7 @@ import signal
 import sys
 import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from uuid import uuid4
 
@@ -44,7 +56,10 @@ import requests
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from prlib.kalshi import Kalshi, KalshiError  # noqa: E402
+from recorder.book_source import WsBookFeed, select_books  # noqa: E402
+from recorder.live_index import index_record  # noqa: E402
 from recorder.records import decode_record  # noqa: E402
+from recorder.status import Heartbeat  # noqa: E402
 
 SERIES = {c: f"KX{c}15M" for c in ("BTC", "ETH", "SOL", "XRP", "DOGE")}
 CFB_INDEX = {"BTC": "BRTI", "ETH": "ETHUSD_RTI", "SOL": "SOLUSD_RTI", "XRP": "XRPUSD_RTI", "DOGE": "DOGEUSD_RTI"}
@@ -330,23 +345,118 @@ def poll_book(k: Kalshi, sink: Sink, market: dict, slot: float, close: float) ->
                 "no": book["no_dollars"] or []})
 
 
-def capture_books(k: Kalshi, sink: Sink, markets: dict, close: float, pre: int) -> None:
+def write_sampled_book(sink: Sink, market: dict, slot: float, close: float, yes, no, source: str) -> None:
+    received = time.time()
+    context = {"ticker": market["ticker"], "coin": market["_coin"], "scheduled_ts": slot,
+               "source": source, "depth": market["_depth"]}
+    timing = {"recv_ts": received, "request_started_ts": slot, "request_seconds": 0.0}
+    if received >= close:
+        sink.write({"kind": "book_gap", **context, **timing, "reason": "received_after_close"})
+        return
+    sink.write({"kind": "book", **context, **timing, "secs_to_close": close - received, "yes": yes, "no": no})
+
+
+def sample_market(client, sink: Sink, market: dict, slot: float, close: float, feed=None) -> None:
+    """One slot for one market. A WebSocket snapshot wins; otherwise public REST."""
+    levels = None
+    if feed is not None and not getattr(feed, "disabled", False):
+        try:
+            levels = feed.levels(market["ticker"])
+        except Exception as error:
+            print(f"[warn] ws book {market['ticker']}: {type(error).__name__}", file=sys.stderr)
+            levels = None
+    if levels is not None:
+        write_sampled_book(sink, market, slot, close, levels[0], levels[1], "kalshi_ws")
+        return
+    poll_book(client, sink, market, slot, close)
+
+
+def _close_client(client) -> None:
+    session = getattr(client, "s", None)
+    close = getattr(session, "close", None)
+    if close:
+        close()
+
+
+def capture_index(sink: Sink, markets: dict, close: float, client_factory=None) -> None:
+    """Save the public live series for each event. Failure is a gap, not a crash."""
+    client = (client_factory or rest_client)()
+    seen = set()
+    try:
+        for market in markets.values():
+            event = market.get("event_ticker")
+            coin = market.get("_coin")
+            if not event or event in seen:
+                if not event:
+                    sink.write({"kind": "index_gap", "ticker": market.get("ticker"), "coin": coin,
+                                "reason": "missing_event"})
+                continue
+            seen.add(event)
+            try:
+                raw = client.get(f"/live_data/events/{event}", range="15min")
+                live = raw.get("live_data") if isinstance(raw, dict) else None
+                if not isinstance(live, dict):
+                    raise KalshiError("live index payload was not an object", "invalid_payload")
+                sink.write(index_record(event, coin, market.get("close_time"), close, live))
+            except KalshiError as error:
+                sink.write({"kind": "index_gap", "event": event, "coin": coin, "ticker": market.get("ticker"),
+                            "reason": error.reason})
+            except Exception as error:
+                print(f"[warn] live index {event}: {type(error).__name__}", file=sys.stderr)
+                sink.write({"kind": "index_gap", "event": event, "coin": coin, "ticker": market.get("ticker"),
+                            "reason": type(error).__name__})
+    finally:
+        _close_client(client)
+
+
+def capture_books(k: Kalshi, sink: Sink, markets: dict, close: float, pre: int,
+                  feed=None, client_factory=None) -> None:
     start = close - pre
     for market in markets.values():
         sink.write({**market_meta(market), "raw": {key: value for key, value in market.items() if not key.startswith("_")},
                     "book_start_ts": start, "book_close_ts": close, "expected_book_slots": pre,
                     "benchmark": {"type": "official_settlement", "index_id": CFB_INDEX[market["_coin"]]}})
     first = max(0, min(pre, math.floor(time.time() - start)))
-    for i in range(pre):
-        slot = start + i
-        if wait_until(slot):
-            return
-        for market in markets.values():
+    # One market and no WebSocket feed keeps the original sequential loop, including
+    # the per-slot overrun check the coverage tests lock in. Several coins are polled
+    # together so one slow book does not push the others out of the second.
+    if len(markets) <= 1 and feed is None:
+        for i in range(pre):
+            slot = start + i
+            if wait_until(slot):
+                return
+            for market in markets.values():
+                if i < first or time.time() >= slot + 1:
+                    sink.write({"kind": "book_gap", "ticker": market["ticker"], "coin": market["_coin"],
+                                "scheduled_ts": slot, "reason": "late_start" if i < first else "schedule_overrun"})
+                else:
+                    poll_book(k, sink, market, slot, close)
+        return
+    factory = client_factory or rest_client
+    clients = {}
+    pool = ThreadPoolExecutor(max_workers=max(1, len(markets)))
+    try:
+        clients = {ticker: factory() for ticker in markets}
+        for i in range(pre):
+            slot = start + i
+            if wait_until(slot):
+                return
             if i < first or time.time() >= slot + 1:
-                sink.write({"kind": "book_gap", "ticker": market["ticker"], "coin": market["_coin"],
-                            "scheduled_ts": slot, "reason": "late_start" if i < first else "schedule_overrun"})
-            else:
-                poll_book(k, sink, market, slot, close)
+                reason = "late_start" if i < first else "schedule_overrun"
+                for market in markets.values():
+                    sink.write({"kind": "book_gap", "ticker": market["ticker"], "coin": market["_coin"],
+                                "scheduled_ts": slot, "reason": reason})
+                continue
+
+            def one(item, slot=slot):
+                ticker, market = item
+                sample_market(clients[ticker], sink, market, slot, close, feed)
+
+            list(pool.map(one, list(markets.items())))
+    finally:
+        pool.shutdown(wait=True, cancel_futures=True)
+        for client in clients.values():
+            _close_client(client)
 
 
 def rest_client() -> Kalshi:
@@ -420,12 +530,26 @@ def run_rest(args, k: Kalshi, sink: Sink) -> int:
     done = 0
     last_close = 0.0
     fetchers: list[threading.Thread] = []
+    feed = WsBookFeed.from_env() if getattr(args, "book_source", "rest") == "ws" else None
+    status = {"state": "starting", "book_source": getattr(args, "book_source", "rest"),
+              "coins": list(args.coins), "windows": 0, "next_close": None}
+    heartbeat = Heartbeat(Path(args.out))
+    heartbeat.write(**status)
+
+    def beat():
+        while not STOP.wait(15):
+            heartbeat.write(**status)
+
+    beater = threading.Thread(target=beat, name="h1-heartbeat", daemon=True)
+    beater.start()
 
     def lookup_error(coin, error):
         sink.write({"kind": "discovery_error", "coin": coin, **request_failure(sink, error)})
 
     try:
         while not STOP.is_set() and (args.windows == 0 or done < args.windows):
+            status["state"] = "discovering"
+            heartbeat.write(**status)
             mk = current_markets(k, args.coins, after=last_close, on_error=lookup_error)
             waited = 0
             while len(mk) < len(args.coins) and waited < 60 and not STOP.wait(5):
@@ -433,6 +557,8 @@ def run_rest(args, k: Kalshi, sink: Sink) -> int:
                 mk = current_markets(k, args.coins, after=last_close, on_error=lookup_error)
             if not mk:
                 sink.write({"kind": "discovery_gap", "coins": args.coins, "reason": "no_open_market"})
+                status["state"] = "waiting"
+                heartbeat.write(**status)
                 STOP.wait(10)
                 continue
             close = min(parse_ts(m["close_time"]) for m in mk.values())
@@ -440,25 +566,46 @@ def run_rest(args, k: Kalshi, sink: Sink) -> int:
             for market in mk.values():
                 market["_depth"] = args.depth
             last_close = close
-            print(f"[rest] window closing {dt.datetime.fromtimestamp(close, dt.timezone.utc).isoformat()}: "
+            status["state"] = "recording"
+            status["next_close"] = dt.datetime.fromtimestamp(close, dt.timezone.utc).isoformat()
+            status["windows"] = done
+            heartbeat.write(**status)
+            print(f"[rest] window closing {status['next_close']}: "
                   f"{', '.join(mk)}; recording from T-{args.pre}s", flush=True)
-            capture_books(k, sink, mk, close, args.pre)
+            if feed is not None and not feed.disabled:
+                feed.start(list(mk))
+            try:
+                capture_books(k, sink, mk, close, args.pre, feed=feed)
+            finally:
+                if feed is not None:
+                    feed.stop()
             if STOP.is_set():
                 for market in mk.values():
                     sink.write({"kind": "settlement_incomplete", "ticker": market["ticker"],
                                 "coin": market["_coin"], "reason": "interrupted"})
                 break
+            status["state"] = "settling"
+            heartbeat.write(**status)
+            if not wait_until(close + 5):
+                capture_index(sink, mk, close)
             fetchers = [thread for thread in fetchers if thread.is_alive()]
             worker = threading.Thread(target=run_worker,
                                       args=(collect_settlements, sink, list(mk.values()), close, args.settlement_timeout))
             worker.start()
             fetchers.append(worker)
             done += 1
+            status["windows"] = done
         for worker in fetchers:
             worker.join()
     finally:
+        status["state"] = "stopped"
+        status["windows"] = done
         STOP.set()
+        heartbeat.write(**status)
+        if feed is not None:
+            feed.stop()
         spot_worker.join()
+        beater.join(timeout=2)
         for worker in fetchers:
             worker.join()
     if worker_errors:
@@ -469,11 +616,12 @@ def run_rest(args, k: Kalshi, sink: Sink) -> int:
 # ----------------------------------------------------------------- WS mode
 async def run_ws(args, k: Kalshi, sink: Sink) -> None:
     import websockets
-    from prlib.auth import Signer
+    from recorder.book_source import signer_for_books
 
-    signer = Signer.from_env()
+    signer, _why = signer_for_books()
     if not signer:
-        sys.exit("ws mode needs KALSHI_KEY_ID and KALSHI_PRIVATE_KEY_PATH (see README).")
+        sys.exit("ws mode needs a read-only Kalshi key: KALSHI_KEY_ID and "
+                 "KALSHI_PRIVATE_KEY_PATH or KALSHI_PRIVATE_KEY (see README).")
     url = os.environ.get("KALSHI_WS", "wss://external-api-ws.kalshi.com/trade-api/ws/v2")
     backoff = 1
     seen_results: set[str] = set()
@@ -530,7 +678,9 @@ def main() -> None:
     ap.add_argument("--coins", default="BTC,ETH", help="comma list from BTC,ETH,SOL,XRP,DOGE")
     ap.add_argument("--out", default="data/raw/h1")
     ap.add_argument("--pre", type=int, default=120, help="seconds before close to start saving books (rest)")
-    ap.add_argument("--depth", type=int, default=10, help="book levels per side (rest)")
+    ap.add_argument("--depth", type=int, default=10, help="best book levels per side (rest); raise it if 100-contract walks look truncated")
+    ap.add_argument("--books", choices=["rest", "ws", "auto"], default="rest",
+                    help="1-second book source: public REST, websocket, or websocket when a read-only key is set")
     ap.add_argument("--windows", type=int, default=0, help="stop after N windows (rest); 0 = run forever")
     ap.add_argument("--max-runtime", type=float, help="stop after this many seconds (rest; one-window default: 1500)")
     ap.add_argument("--settlement-timeout", type=float, default=300, help="seconds after close to wait for the result (rest)")
@@ -552,6 +702,12 @@ def main() -> None:
                                           or not math.isfinite(args.max_runtime) or args.max_runtime <= 0):
         ap.error("--max-runtime must be positive and finite and applies to REST only")
 
+    if args.mode == "rest":
+        args.book_source, args.book_note = select_books(args.books)
+    else:
+        args.book_source, args.book_note = "ws", "full websocket stream (order book and CF Benchmarks)"
+    print(f"[recorder] {args.book_note}", flush=True)
+
     sink = Sink(Path(args.out), args.mode)
     STOP.clear()
     reason = "completed"
@@ -569,7 +725,8 @@ def main() -> None:
     k = rest_client() if args.mode == "rest" else Kalshi()
     try:
         sink.write({"kind": "run_start", "mode": args.mode, "coins": args.coins, "pre": args.pre,
-                    "depth": args.depth, "requested_windows": args.windows,
+                    "depth": args.depth, "books": args.books, "book_source": args.book_source,
+                    "book_note": args.book_note, "requested_windows": args.windows,
                     "max_runtime_seconds": args.max_runtime, "settlement_timeout_seconds": args.settlement_timeout})
         print(f"[recorder] run {sink.run_id}", flush=True)
         if timer is not None:

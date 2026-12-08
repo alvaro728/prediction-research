@@ -1,0 +1,22 @@
+# Example only. This file is not named fly.toml, so Fly will not pick it up.
+# Nothing in this repository has been deployed, and no app or volume has been created.
+# Copy it yourself after you decide to provision a host. Keep auto-stop off:
+# a stopped machine sleeps through the 15-minute window.
+
+app = "replace-with-your-app-name"
+primary_region = "ewr"
+
+[build]
+  dockerfile = "Dockerfile"
+
+[[mounts]]
+  source = "h1_data"
+  destination = "/data"
+
+# No [http_service]. This process records. It does not serve traffic.
+# Do not set auto_stop_machines.
+
+[[vm]]
+  memory = "256mb"
+  cpu_kind = "shared"
+  cpus = 1

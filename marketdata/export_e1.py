@@ -27,7 +27,8 @@ SETTLEMENT_KINDS = {"result", "settlement_pending", "settlement_error", "settlem
 CONTROL_KINDS = {"run_start", "run_end", "book_gap", "spot_gap", "discovery_gap",
                  "discovery_error", "record_quarantined", "trade_gap", "trade_coverage",
                  "trade_conflict", "selection_changed", "ws_connected", "ws_disconnected",
-                 "ws_gap", "ws_duplicate", "ws_ack", "ws_rejected", "subscription_ack"}
+                 "ws_gap", "ws_duplicate", "ws_ack", "ws_rejected", "subscription_ack",
+                 "index", "index_gap"}
 ISO_TIME = re.compile(r"(\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2})(?:\.(\d{1,9}))?(Z|[+-]\d{2}:\d{2})")
 SECOND = 1_000_000_000
 INT_MAX = (1 << 63) - 1

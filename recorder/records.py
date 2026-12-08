@@ -14,6 +14,8 @@ REQUIRED_FIELDS = {
     "result": ("ticker",),
     "settlement_incomplete": ("ticker", "reason"),
     "ws": ("m", "recv_ts"),
+    "index": ("event", "points"),
+    "index_gap": ("reason",),
 }
 
 

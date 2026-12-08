@@ -9,6 +9,7 @@ For every saved book in the final --window seconds of each settled market:
   vwap       average price to buy --size contracts of that side through the book
   fee        taker fee per contract (15-minute crypto series: multiplier 1, no maker fee)
   net_edge   fair(side) - vwap - fee
+  no_ask     the leading side had no ask, so it could not be bought at any size
 
 Per window: did any second show net_edge >= --edge at --size depth, and if we
 had bought at the first such second, did it win? The H1 kill rule from the plan:
@@ -36,8 +37,9 @@ from pathlib import Path
 import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from prlib.book import Book, LiveBook, walk  # noqa: E402
+from prlib.book import Book, LiveBook  # noqa: E402
 from prlib.fees import DIRECT, fee_per_contract  # noqa: E402
+from recorder.fillability import leading_fill  # noqa: E402
 from recorder.h1_model import WINDOW, fair_yes, sigma_per_second  # noqa: E402
 from recorder.records import paths_for, read_records  # noqa: E402
 
@@ -177,16 +179,15 @@ def panel(paths, size=100, window=60, precision=DIRECT, sigma_lookback=900) -> p
             p_yes = fair_yes(strike, px, sigma, secs, obs_sum, n_obs if secs <= WINDOW else None)
             side = "yes" if p_yes >= 0.5 else "no"
             p_side = p_yes if side == "yes" else 1 - p_yes
-            asks = book.asks(side)
-            filled, vwap = walk(asks, size)
-            best = asks[0][0] if asks else float("nan")
-            fee = fee_per_contract(vwap, size, precision=precision) if filled >= size else float("nan")
+            fill = leading_fill(book, side, size)
+            fee = fee_per_contract(fill["vwap"], size, precision=precision) if fill["filled"] >= size else float("nan")
             rows.append({
                 "ticker": ticker, "coin": coin, "close": close, "secs_to_close": round(secs, 2),
                 "spot": px, "strike": strike, "sigma": sigma, "n_obs": n_obs if secs <= WINDOW else 0,
-                "fair_yes": p_yes, "side": side, "fair_side": p_side, "best_ask": best,
-                "filled": filled, "vwap": vwap, "fee": fee,
-                "net_edge": (p_side - vwap - fee) if filled >= size else float("nan"),
+                "fair_yes": p_yes, "side": side, "fair_side": p_side, "best_ask": fill["best_ask"],
+                "ask_size": fill["ask_size"], "no_ask": fill["no_ask"],
+                "filled": fill["filled"], "vwap": fill["vwap"], "fee": fee,
+                "net_edge": (p_side - fill["vwap"] - fee) if fill["filled"] >= size else float("nan"),
                 "result": res["result"], "won": res["result"] == side,
                 "settle": settle, "proxy_tracking_err": tracking, "mode": mode,
             })
@@ -199,8 +200,10 @@ def summarize(df: pd.DataFrame, edge=0.01) -> tuple[pd.DataFrame, dict]:
     out = []
     for t, g in df.sort_values("secs_to_close", ascending=False).groupby("ticker", sort=False):
         hit = g[g.net_edge >= edge]
+        no_ask = g["no_ask"] if "no_ask" in g else pd.Series(False, index=g.index)
         row = {"ticker": t, "coin": g.coin.iloc[0], "result": g.result.iloc[0], "samples": len(g),
-               "max_net_edge": g.net_edge.max(), "proxy_tracking_err": g.proxy_tracking_err.iloc[0]}
+               "max_net_edge": g.net_edge.max(), "proxy_tracking_err": g.proxy_tracking_err.iloc[0],
+               "no_ask_samples": int(no_ask.sum()), "no_ask_share": float(no_ask.mean())}
         for mark in (60, 30, 10):
             near = g.iloc[(g.secs_to_close - mark).abs().argsort()[:1]]
             row[f"lead_ask_T-{mark}"] = float(near.best_ask.iloc[0]) if len(near) else None
@@ -225,6 +228,10 @@ def summarize(df: pd.DataFrame, edge=0.01) -> tuple[pd.DataFrame, dict]:
         "breakeven_loss_rate": float(1 - (tr.trade_vwap + tr.trade_fee).mean()) if len(tr) else float("nan"),
         "mean_pnl_per_contract": float(tr.pnl_per_contract.mean()) if len(tr) else float("nan"),
         "median_abs_proxy_tracking_err": float(w.proxy_tracking_err.abs().median()) if w.proxy_tracking_err.notna().any() else None,
+        "no_ask_samples": int(w.no_ask_samples.sum()) if "no_ask_samples" in w else 0,
+        "no_ask_share": float(df["no_ask"].mean()) if "no_ask" in df.columns else float("nan"),
+        "windows_with_no_ask": int((w.no_ask_samples > 0).sum()) if "no_ask_samples" in w else 0,
+        "windows_unfillable": int((w.no_ask_share >= 1).sum()) if "no_ask_share" in w else 0,
     }
     enough = verdict["windows"] >= 500
     kill = (verdict["share_with_edge"] < 0.05) or (len(tr) and verdict["loss_rate"] > verdict["breakeven_loss_rate"])

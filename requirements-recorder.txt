@@ -1,0 +1,5 @@
+# Runtime for the always-on H1 recorder image.
+# Analysis (pandas, notebooks) stays on a laptop; use requirements.txt there.
+requests>=2.31
+websockets>=14
+cryptography>=42
