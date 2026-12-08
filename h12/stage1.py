@@ -190,15 +190,22 @@ def _attach_pnl(df: pd.DataFrame, precision: str) -> pd.DataFrame:
 
 
 def with_tie_shuffle(fills: pd.DataFrame) -> pd.DataFrame:
-    """Replace each tied market with its seed-7 shuffle. Untied markets stay on trade_id order."""
+    """Replace each tied market with its seed-7 shuffle. Untied markets stay on trade_id order.
+
+    When no market has a timestamp tie, the shuffle result is the primary and nothing is flagged.
+    An empty assignment into an int64 column is skipped: pandas rejects an empty list there.
+    """
     out = fills.copy()
     if "tie_sensitivity_status" not in out.columns:
         return out
     alt = out["tie_sensitivity_status"].notna()
+    if not bool(alt.any()):
+        return out
     out.loc[alt, "status"] = out.loc[alt, "tie_sensitivity_status"].to_numpy()
     if "tie_sensitivity_q_micro" in out.columns:
         priced = alt & out["tie_sensitivity_q_micro"].notna()
-        out.loc[priced, "q_micro"] = out.loc[priced, "tie_sensitivity_q_micro"].to_numpy()
+        if bool(priced.any()):
+            out.loc[priced, "q_micro"] = out.loc[priced, "tie_sensitivity_q_micro"].to_numpy()
     return out
 
 

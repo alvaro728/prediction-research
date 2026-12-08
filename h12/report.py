@@ -133,8 +133,9 @@ def unblinded_report(meta: dict, headline: Interval, sens: dict[str, Interval], 
         tie_line = (f"Seed-7 shuffle theta {_c(tie_shuffle.mean_c)}, 95% lower bound {_c(tie_shuffle.ci95_c[0])}. "
                     "Reported only; it does not decide the kill.")
     L += ["", "## Same-timestamp tie order", "",
-          "The kill uses `trade_id` order (A10). The differs flag is set only when a seed-7 shuffle changes "
-          f"the fill or the fill price, not when only the trade id changes. Markets flagged: {ties}.",
+          "The kill uses `trade_id` order (A10). The seed-7 shuffle starts from ascending `trade_id`. "
+          "The differs flag is set only when that shuffle changes whether an order is placed, whether it fills, "
+          f"or the fill price. A quote change on an order that stays unfilled does not count. Markets flagged: {ties}.",
           tie_line,
           "",
           "## S2 exploratory splits (not for keep or kill)", "",

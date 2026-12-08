@@ -131,6 +131,21 @@ def _through(ts: list[Trade], entry: int, cutoff: int, y0: int) -> list[Trade]:
     return [t for t in ts if entry < t.ts_us < cutoff and t.taker_yes and t.yes_micro > y0 and count_above_zero(t.count)]
 
 
+def _order_placed(status: str) -> bool:
+    return status in ("placed_filled", "placed_unfilled")
+
+
+def _tie_outcome_differs(primary: Fill, alt: Fill) -> bool:
+    """True only when placement, fill, or fill price changes. An unfilled quote change does not."""
+    if _order_placed(primary.status) != _order_placed(alt.status):
+        return True
+    filled_primary = primary.status == "placed_filled"
+    filled_alt = alt.status == "placed_filled"
+    if filled_primary != filled_alt:
+        return True
+    return bool(filled_primary and filled_alt and primary.q_micro != alt.q_micro)
+
+
 def _has_timestamp_tie(trades: list[Trade], block_trades: str) -> bool:
     seen: dict[int, int] = {}
     for t in trades:
@@ -155,9 +170,9 @@ def _order_trades(trades: list[Trade], block_trades: str, tie_order: str, tie_se
         groups.setdefault(t.ts_us, []).append(t)
     out: list[Trade] = []
     for ts in sorted(groups):
-        group = groups[ts]
+        # Ascending trade_id, not API order, so the seed-7 permutation is reproducible from stored trades.
+        group = sorted(groups[ts], key=lambda t: t.trade_id)
         if len(group) > 1:
-            group = list(group)
             rng.shuffle(group)
         out.extend(group)
     return out
@@ -179,9 +194,9 @@ def simulate_market(ticker: str, trades: list[Trade], close_us: int | None = Non
     if _tie_check and tie_order == "trade_id" and _has_timestamp_tie(trades, block_trades):
         alt = _simulate_market_once(ticker, trades, close_us, block_trades, entry_us=entry_us, cutoff_us=cutoff_us,
                                     sensitivity_cutoff_us=sensitivity_cutoff_us, tie_order="random", tie_seed=tie_seed)
-        # Price-based: a different trade_id at the same fill price is not a change.
-        # The flag is set only when the shuffle changes whether the order fills or the price it fills at.
-        fill = replace(fill, tie_sensitivity_differs=(alt.status != fill.status or alt.q_micro != fill.q_micro),
+        # Differs only when the shuffle changes whether an order is placed, whether it fills, or the fill price.
+        # A quote change that leaves the order unfilled does not count.
+        fill = replace(fill, tie_sensitivity_differs=_tie_outcome_differs(fill, alt),
                        tie_sensitivity_status=alt.status, tie_sensitivity_q_micro=alt.q_micro,
                        tie_sensitivity_entry_trade_id=alt.entry_trade_id,
                        tie_sensitivity_fill_trade_id=alt.fill_trade_id)

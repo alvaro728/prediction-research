@@ -607,7 +607,49 @@ def test_tie_sensitivity_is_reported_and_does_not_replace_trade_id_order():
     f = simulate_market("M", trades, CLOSE, "exclude")
     assert f.entry_trade_id == "t3" and f.y0_micro == 800_000
     assert f.tie_sensitivity_entry_trade_id == "t2" and f.q_micro != f.tie_sensitivity_q_micro
-    assert f.tie_sensitivity_differs
+    assert f.status == f.tie_sensitivity_status == "placed_unfilled"
+    assert f.tie_sensitivity_differs is False
+
+
+def test_untied_markets_keep_the_primary_and_flag_nothing():
+    rows, settle = [], []
+    for i, ev in enumerate(("KXSYN-26NOV10", "KXSYN-26NOV11")):
+        fill = simulate_market(f"M{i}", [tr(1, ENTRY - 10, 0.40), tr(2, ENTRY + 10, 0.60)], CLOSE, "exclude")
+        assert fill.tie_sensitivity_differs is False and fill.tie_sensitivity_status is None
+        rows.append({**fill.row(), "ticker": f"M{i}", "event_ticker": ev, "series_ticker": "S",
+                     "fee_type": "quadratic", "fee_multiplier": 1})
+        settle.append({"ticker": f"M{i}", "result": "no"})
+    text = analyse(pd.DataFrame(rows), pd.DataFrame(settle), Stage1Config("exclude", "filled_events", "event_date", None),
+                   None, {})
+    assert "Markets flagged: 0" in text
+    assert "| event (headline) | 2 | 2 | +40.00c |" in text
+    assert "Seed-7 shuffle theta +40.00c" in text
+
+
+def test_quote_change_on_an_unfilled_order_does_not_differ():
+    trades = [Trade("t1", ENTRY - 5, 300_000, "1", True, False), Trade("t2", ENTRY - 5, 500_000, "1", True, False),
+              Trade("t3", ENTRY - 5, 800_000, "1", True, False)]
+    f = simulate_market("M", trades, CLOSE, "exclude")
+    assert f.status == f.tie_sensitivity_status == "placed_unfilled"
+    assert f.q_micro != f.tie_sensitivity_q_micro
+    assert f.tie_sensitivity_differs is False
+
+
+def test_shuffle_flags_when_placement_changes():
+    trades = [Trade("t1", ENTRY - 5, 50_000, "1", True, False), Trade("t2", ENTRY - 5, 50_000, "1", True, False),
+              Trade("t3", ENTRY - 5, 500_000, "1", True, False)]
+    f = simulate_market("M", trades, CLOSE, "exclude")
+    assert f.status == "placed_unfilled" and f.tie_sensitivity_status == "out_of_band"
+    assert f.tie_sensitivity_differs is True
+
+
+def test_shuffle_starts_from_ascending_trade_id():
+    by_id = {tid: Trade(tid, ENTRY - 5, price, "1", True, False)
+             for tid, price in (("t1", 300_000), ("t2", 500_000), ("t3", 800_000))}
+    api_order = simulate_market("M", [by_id[i] for i in ("t3", "t1", "t2")], CLOSE, "exclude")
+    id_order = simulate_market("M", [by_id[i] for i in ("t1", "t2", "t3")], CLOSE, "exclude")
+    assert api_order.entry_trade_id == id_order.entry_trade_id == "t3"
+    assert api_order.tie_sensitivity_entry_trade_id == id_order.tie_sensitivity_entry_trade_id == "t2"
 
 
 def test_tie_flag_ignores_a_different_trade_id_at_the_same_fill_price():
