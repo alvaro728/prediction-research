@@ -7,7 +7,7 @@ Last updated 6 December 2026. Read this first when picking the work up in a new 
 | Thing | Location |
 |---|---|
 | Research plan | Alvaro's plan of 3 Dec 2026; Hugo's seven-item checklist is the backbone |
-| Code and data | This repo (private), branch `main`. Hugo (@hboogiee) invited with write access |
+| Code and data | This repo (public), branch `main`. Hugo (@hboogiee) invited with write access |
 | Hypotheses and kill rules | `research/hypotheses.csv` (H1 to H19 written; audit of H1 to H11 in `research/hypothesis_audit.md`) |
 | Market survey | `research/market_survey.csv` (40 of 40, from the 6 Dec snapshot); market-wide discovery in `research/market_discovery.md` |
 | Results | Executed notebooks in `notebooks/`; fee findings in `mechanics/README.md` |

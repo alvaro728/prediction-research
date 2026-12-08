@@ -17,6 +17,17 @@ The notes are seeded from the research plan's evidence table. Every figure is as
 | [dai-jia-yu-settlement-manipulation](dai-jia-yu-settlement-manipulation.md) | [Dai, Jia & Yu, Settlement Manipulation in Prediction Markets](https://pages.stern.nyu.edu/~jhasbrou/SternMicroMtg/SternMicroMtg2026/Program%20Papers%20SMC%202026/70%20settlement%20in%20pred%20mkts.pdf) | H1 |
 | [gebele-matthes-arxiv-2601.01706](gebele-matthes-arxiv-2601.01706.md) | [Gebele & Matthes, arXiv 2601.01706](https://arxiv.org/abs/2601.01706) | H6 |
 | [gomez-cram-guo-jensen-kung-ssrn-6617059](gomez-cram-guo-jensen-kung-ssrn-6617059.md) | [Gomez Cram, Guo, Jensen & Kung, SSRN 6617059](https://papers.ssrn.com/sol3/papers.cfm?abstract_id=6617059) | H2, H4, H5, H10 |
+| [cabrera-ordonez-ssrn-7746178](cabrera-ordonez-ssrn-7746178.md) | [Cabrera Ordonez, SSRN 7746178](https://papers.ssrn.com/sol3/papers.cfm?abstract_id=7746178) | H12 |
+| [whelan-betting-exchanges-2026](whelan-betting-exchanges-2026.md) | [Whelan, Agreeing to Disagree: The Economics of Betting Exchanges](https://www.karlwhelan.com/Papers/Betfair.pdf) | H12, H17 |
+| [tetlock-liquidity-tradesports-2007](tetlock-liquidity-tradesports-2007.md) | [Tetlock, Is Liquidity Related to Prediction Market Efficiency? (Dec 2007 draft)](https://www.aeaweb.org/annual_mtg_papers/2008/2008_311.pdf) | H12 |
+| [crosier-arxiv-2609.23969](crosier-arxiv-2609.23969.md) | [Crosier, arXiv 2609.23969](https://arxiv.org/abs/2609.23969) | H13 |
+| [aktug-torul-cpi-leak-2026](aktug-torul-cpi-leak-2026.md) | [Aktuğ & Torul, Informational Inertia in a Decentralized Prediction Market](https://academics.bogazici.edu.tr/public/files/81fa044dff65ad3fef81c4d42187db21/inertia.pdf) | H13 |
+| [brown-reade-vaughan-williams-2019](brown-reade-vaughan-williams-2019.md) | [Brown, Reade & Vaughan Williams, International Journal of Forecasting, 2019](https://centaur.reading.ac.uk/77453/1/poll-releases-v2.pdf) | H13 |
+| [borenstein-cameron-gilbert-1997](borenstein-cameron-gilbert-1997.md) | [Borenstein, Cameron & Gilbert, Quarterly Journal of Economics, 1997](https://consumerwatchdog.org/wp-content/uploads/2023/10/Borenstein-GasolinePricesRespond-1997.pdf) | H14 |
+| [moshrefi-arxiv-2607.14430](moshrefi-arxiv-2607.14430.md) | [Moshrefi, arXiv 2607.14430](https://arxiv.org/abs/2607.14430) | H15, H17 |
+| [whelan-parlay-puzzle-2026](whelan-parlay-puzzle-2026.md) | [Whelan, The Parlay Puzzle](https://www.karlwhelan.com/Papers/Parlays.pdf) | H15 |
+| [angelini-de-angelis-arxiv-2606.07811](angelini-de-angelis-arxiv-2606.07811.md) | [Angelini & De Angelis, arXiv 2606.07811](https://arxiv.org/abs/2606.07811) | H16 |
+| [croxson-reade-goal-arrival-2011](croxson-reade-goal-arrival-2011.md) | [Croxson & Reade, goal arrival in soccer betting (Jan 2011 discussion paper)](https://repec.cal.bham.ac.uk/pdf/11-01.pdf) | H16 |
 
 ## Competitors and open-source bots
 
