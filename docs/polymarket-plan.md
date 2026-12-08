@@ -39,6 +39,10 @@ Same methods as the Kalshi notebooks: market-clustered bootstrap, `n = 2000`, se
 
 Hugo is setting up a Kalshi API account. A read-only key is enough and is what the ground rules allow. It unlocks the WebSocket order book and the CF Benchmarks index channel for `recorder/ --mode ws`, which is the missing piece for H1 and for a resting-order fill simulation for H3.
 
+## Official API sample
+
+`docs/polymarket-official-api.md` records a small read-only pass over Gamma, Data API v2, and the CLOB market socket. The Hugging Face loaders above stay the source for the Jan-Feb 2026 studies. The official APIs add live markets, a short trade window, wallet positions, and the current book. They do not replace the historical datasets, and they do not serve historical order books.
+
 ## Open questions
 
 - Who hosts the larger pulls if they outgrow a laptop (Hugo owns tooling).
