@@ -54,10 +54,10 @@ const ToneIcon = ({ tone }: { tone: Tone }) => {
   if (tone === "warn") return <AlertTriangle className={c} aria-hidden />;
   return <CircleDashed className={c} aria-hidden />;
 };
-function Chip({ tone, children, testId }: { tone: Tone; children: ReactNode; testId?: string }) {
+function Chip({ tone, children, testId, wrap }: { tone: Tone; children: ReactNode; testId?: string; wrap?: boolean }) {
   return (
     <span data-testid={testId}
-      className={`inline-flex items-center gap-1 rounded-sm px-1.5 py-0.5 text-xs font-medium whitespace-nowrap ${toneCls[tone]}`}>
+      className={`inline-flex items-center gap-1 rounded-sm px-1.5 py-0.5 text-xs font-medium ${wrap ? "whitespace-normal" : "whitespace-nowrap"} ${toneCls[tone]}`}>
       <ToneIcon tone={tone} />
       {children}
     </span>
@@ -173,7 +173,25 @@ function ExtLink({ href, children, testId }: { href: string; children: ReactNode
   );
 }
 
+function RichText({ text }: { text: string }) {
+  const parts = (text || "").split(/(\[[^\]]+\]\([^)]+\))/g);
+  return (
+    <>
+      {parts.map((part, i) => {
+        const match = /^\[([^\]]+)\]\(([^)]+)\)$/.exec(part);
+        if (!match) return <span key={i}>{part}</span>;
+        if (/^https?:\/\//.test(match[2])) return <ExtLink key={i} href={match[2]}>{match[1]}</ExtLink>;
+        return <span key={i}>{match[1]}</span>;
+      })}
+    </>
+  );
+}
+
 // ------------------------------------------------------------------ derived verdicts
+function registerRows(): any[] {
+  return snap.research?.register ?? [];
+}
+
 function useVerdicts() {
   return useMemo(() => {
     const pre = snap.h1_pretest.overall;
@@ -182,43 +200,42 @@ function useVerdicts() {
     const h3 = snap.h2_h3.h3_longshot;
     const sc = snap.scanner;
     const cost = (h2.fee_c ?? 0) + (h2.half_spread_c ?? 0);
-    const enough = rec.windows >= 500;
-    const riskless$ = sc.riskless.reduce((a: number, f: any) => a + (f.dollars || 0), 0);
+    const reg: Record<string, any> = Object.fromEntries(registerRows().map((h) => [h.id, h]));
+    const chip = (id: string) => ({ tone: (reg[id]?.tone ?? "open") as Tone, tag: reg[id]?.tag || id });
     const h4 = sc.riskless.filter((f: any) => f.kind === "H4A_all_no");
     const h5 = sc.riskless.filter((f: any) => f.kind === "H5_nested");
+    const h5$ = h5.reduce((a: number, f: any) => a + (f.dollars || 0), 0);
+    const riskless$ = sc.riskless.reduce((a: number, f: any) => a + (f.dollars || 0), 0);
     return [
       {
         id: "H1", name: "Final minute, 15-min crypto",
-        tone: (enough ? (rec.status.startsWith("KILL") ? "kill" : "pass") : "open") as Tone,
-        tag: enough ? rec.status : "Undecided",
+        ...chip("H1"),
         metric: cents(pre.pnl_c, 2), metricLabel: "per contract, 90¢+ final-minute taker buys",
         detail: `95% CI ${cents(pre.ci_low_c)} to ${cents(pre.ci_high_c)} over ${pre.windows} windows. Recorder ${rec.windows} of 500 windows.`,
       },
       {
         id: "H2", name: "Longshots under 10¢",
-        tone: (h2.gap_c > cost ? "pass" : "kill") as Tone, tag: h2.gap_c > cost ? "Clears costs" : "Inside costs",
+        ...chip("H2"),
         metric: cents(h2.gap_c, 2, false), metricLabel: `mispricing vs ${cents(cost, 2, false)} cost`,
         detail: `Traded ${cents(h2.price_c, 2, false)}, settled YES ${h2.yes_rate_c.toFixed(2)}%. Smoke sample, ${int(h2.markets)} markets.`,
       },
       {
         id: "H3", name: "Maker returns",
-        tone: (h3.ci_low_c > 0 ? "warn" : "open") as Tone, tag: h3.ci_low_c > 0 ? "Positive, unadjusted" : "Unclear",
+        ...chip("H3"),
         metric: cents(h3.maker_pnl_c, 2), metricLabel: "maker on NO vs YES longshots",
-        detail: `CI ${cents(h3.ci_low_c)} to ${cents(h3.ci_high_c)}. Before adverse selection and missed fills.`,
+        detail: `CI ${cents(h3.ci_low_c)} to ${cents(h3.ci_high_c)}. Trade-based, before a fill simulation.`,
       },
       {
         id: "H4", name: "Sum-to-one",
-        tone: (h4.some((f: any) => f.dollars >= 50) ? "pass" : "kill") as Tone,
-        tag: h4.some((f: any) => f.dollars >= 50) ? "Flags found" : "Nothing tradable",
+        ...chip("H4"),
         metric: `$${riskless$.toFixed(0)}`, metricLabel: "riskless value at top of book",
         detail: `${h4.length} all-NO flag, ${sc.conditional_count} all-YES flags that need exhaustive outcomes.`,
       },
       {
         id: "H5", name: "Nested thresholds",
-        tone: (h5.some((f: any) => f.dollars >= 50) ? "pass" : "kill") as Tone,
-        tag: h5.some((f: any) => f.dollars >= 50) ? "Flags found" : "Nothing tradable",
-        metric: `${h5.length}`, metricLabel: "ladder violation in one full pass",
-        detail: `Worth $${h5.reduce((a: number, f: any) => a + (f.dollars || 0), 0).toFixed(0)}. Kill rule needs a week of watch mode.`,
+        ...chip("H5"),
+        metric: `${h5.length}`, metricLabel: "ladder violation in the committed snapshot",
+        detail: `Worth $${h5$.toFixed(0)} at the top of book.`,
       },
     ];
   }, []);
@@ -231,6 +248,124 @@ const daysTo = (iso: string) => {
 };
 
 // ------------------------------------------------------------------ overview
+function LaterHypotheses() {
+  const rows = registerRows().filter((h) => !["H1", "H2", "H3", "H4", "H5"].includes(h.id));
+  if (!rows.length) return null;
+  return (
+    <Panel title="H6–H19" sub="No smoke-test metric is attached. The chip is the 6 December audit wording when that audit has a row, otherwise the first clause of the CSV status." testId="panel-later">
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        {rows.map((h) => (
+          <div key={h.id} data-testid={`card-register-${h.id}`} className="min-w-0 rounded-md border border-border bg-background/40 p-3">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-semibold">{h.id}</span>
+              <Chip tone={(h.tone ?? "open") as Tone} wrap testId={`status-${h.id}`}>{h.tag}</Chip>
+            </div>
+            <p className="mt-2 text-sm leading-snug">{h.hypothesis}</p>
+            <p className="mt-2 text-xs text-muted-foreground">{h.owner || "Unassigned"}{h.priority ? ` · priority ${h.priority}` : ""}</p>
+          </div>
+        ))}
+      </div>
+    </Panel>
+  );
+}
+
+function AuditPanel() {
+  const audit = snap.audit;
+  if (!audit?.verdicts?.length) return null;
+  return (
+    <Panel title={`Audit ${audit.written || ""}`} sub={audit.source} testId="panel-audit">
+      <DataTable testId="table-audit" rows={audit.verdicts} cols={[
+        { key: "id", label: "ID", className: "text-xs font-semibold", render: (row) => (
+          <div>
+            <div>{row.id}</div>
+            <div className="mt-1 font-normal text-muted-foreground">{row.name}</div>
+          </div>
+        ) },
+        { key: "before", label: "Before", className: "max-w-[14rem] whitespace-normal text-xs" },
+        { key: "after", label: "After", render: (row) => (
+          <div className="max-w-[16rem] whitespace-normal">
+            <Chip tone={row.tone as Tone} wrap>{row.tag}</Chip>
+            <p className="mt-1 text-xs leading-relaxed">{row.after}</p>
+          </div>
+        ) },
+        { key: "why", label: "Why it changed or held", render: (row) => (
+          <div className="max-w-[28rem] whitespace-normal text-xs leading-relaxed text-muted-foreground" data-testid={`audit-why-${row.id}`}>
+            <RichText text={row.why} />
+          </div>
+        ) },
+      ]} />
+      {audit.recluster?.length > 0 && (
+        <div className="mt-4">
+          <h3 className="mb-2 text-xs font-semibold">Same smoke sample, resampled by event and series</h3>
+          <DataTable testId="table-recluster" dense rows={audit.recluster} cols={[
+            { key: "test", label: "Test", className: "text-xs font-medium" },
+            { key: "estimate", label: "Estimate", align: "right", className: "num" },
+            { key: "by_market", label: "By market", align: "right", className: "num text-xs" },
+            { key: "by_event", label: "By event", align: "right", className: "num text-xs" },
+            { key: "by_series", label: "By series", align: "right", className: "num text-xs" },
+          ]} />
+        </div>
+      )}
+      {audit.before_gate1?.length > 0 && (
+        <div className="mt-4">
+          <h3 className="mb-2 text-xs font-semibold">What the audit says to do before Gate 1</h3>
+          <ul className="list-disc space-y-1 pl-4 text-xs text-muted-foreground" data-testid="list-before-gate1">
+            {audit.before_gate1.map((item: string) => <li key={item}>{item}</li>)}
+          </ul>
+        </div>
+      )}
+      <p className="mt-3 text-xs text-muted-foreground">H12–H19 were added in this audit and have no before/after row. Their status is the text in hypotheses.csv.</p>
+    </Panel>
+  );
+}
+
+function DiscoveryPanel() {
+  const d = snap.discovery;
+  if (!d?.categories?.length && !d?.shortlist?.length) return null;
+  return (
+    <Panel title={`Market discovery ${d.written || ""}`} sub={d.recommendation ? `${d.source}. ${d.recommendation}` : d.source} testId="panel-discovery">
+      {d.shortlist?.length > 0 && (
+        <DataTable testId="table-shortlist" dense rows={d.shortlist} cols={[
+          { key: "rank", label: "Rank", className: "num text-xs" },
+          { key: "idea", label: "Idea", className: "max-w-[22rem] whitespace-normal text-sm" },
+          { key: "cost", label: "Cost", className: "max-w-[14rem] whitespace-normal text-xs" },
+          { key: "why", label: "Why it ranks here", className: "max-w-[22rem] whitespace-normal text-xs text-muted-foreground" },
+        ]} />
+      )}
+      {d.categories?.length > 0 && (
+        <div className="mt-4">
+          <h3 className="mb-2 text-xs font-semibold">Open markets by category, 6 Dec snapshot quoted from the note</h3>
+          <DataTable testId="table-discovery" dense rows={d.categories} cols={[
+            { key: "category", label: "Category", className: "text-xs font-medium" },
+            { key: "markets", label: "Markets", align: "right", className: "num" },
+            { key: "two_sided", label: "Two-sided", align: "right", className: "num" },
+            { key: "traded_24h", label: "$ traded, 24h", align: "right", className: "num" },
+            { key: "open_interest", label: "Open interest", align: "right", className: "num" },
+            { key: "median_spread", label: "Median spread", align: "right", className: "num" },
+          ]} />
+        </div>
+      )}
+    </Panel>
+  );
+}
+
+function RoadmapPanel() {
+  const road = snap.roadmap;
+  if (!road?.studies?.length) return null;
+  return (
+    <Panel title="Approved roadmap" sub={road.source} testId="panel-roadmap">
+      {road.note && <p className="mb-3 text-xs leading-relaxed text-muted-foreground"><RichText text={road.note} /></p>}
+      {road.current_scope && <p className="mb-3 text-xs">Current engineering scope: {road.current_scope}</p>}
+      <DataTable testId="table-roadmap" rows={road.studies} cols={[
+        { key: "id", label: "Study", className: "text-xs font-semibold whitespace-nowrap", render: (row) => `${row.id} · ${row.name}` },
+        { key: "disposition", label: "Evidence and next disposition", render: (row) => (
+          <div className="max-w-[46rem] whitespace-normal text-xs leading-relaxed"><RichText text={row.disposition} /></div>
+        ) },
+      ]} />
+    </Panel>
+  );
+}
+
 function Overview() {
   const verdicts = useVerdicts();
   const r = snap.research;
@@ -268,7 +403,7 @@ function Overview() {
         </div>
       </div>
 
-      <Panel title="Month-one hypotheses" sub="Smoke-test samples. No call is final before the kill-rule sample size." testId="panel-verdicts">
+      <Panel title="H1–H5 smoke tests" sub="Numbers are computed from repo data. Chips repeat the 6 December audit's own wording." testId="panel-verdicts">
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
           {verdicts.map((v) => (
             <div key={v.id} data-testid={`card-verdict-${v.id}`} className="flex min-w-0 flex-col rounded-md border border-border bg-background/40 p-3">
@@ -284,6 +419,10 @@ function Overview() {
           ))}
         </div>
       </Panel>
+
+      <LaterHypotheses />
+      <AuditPanel />
+      <DiscoveryPanel />
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)]">
         <Panel title="Workstreams" sub="Seven from the plan" testId="panel-workstreams">
@@ -303,7 +442,18 @@ function Overview() {
           </ul>
         </Panel>
 
-        <Panel title="Hypothesis database" sub={`research/hypotheses.csv · ${hyps.length} written, ${open} open slots`} testId="panel-hypotheses">
+        <Panel title="Open items" sub="docs/project-status.md" testId="panel-open-items">
+          <ol className="list-decimal space-y-2 pl-4 text-sm" data-testid="list-open-items">
+            {(snap.open_items ?? []).map((item: any) => (
+              <li key={item.n} className="pl-1" data-testid={`row-open-${item.n}`}>{item.text}</li>
+            ))}
+          </ol>
+        </Panel>
+      </div>
+
+      <RoadmapPanel />
+
+      <Panel title="Hypothesis register" sub={`research/hypotheses.csv · ${hyps.length} written, ${open} open slots`} testId="panel-hypotheses">
           <div className="-mx-4 overflow-x-auto sm:-mx-5">
             <table className="w-full text-sm">
               <thead>
@@ -314,32 +464,48 @@ function Overview() {
                 </tr>
               </thead>
               <tbody>
-                {hyps.map((h: any) => (
+                {hyps.map((h: any) => {
+                  const row = registerRows().find((item) => item.id === h.id) ?? h;
+                  const tone = (row.tone ?? "open") as Tone;
+                  return (
                   <tr key={h.id} className="border-b border-border/60 align-top last:border-0" data-testid={`row-hypothesis-${h.id}`}>
-                    <td className="num py-2.5 pl-4 pr-2 text-xs font-semibold sm:pl-5">{h.id}</td>
+                    <td className="num py-2.5 pl-4 pr-2 text-xs font-semibold sm:pl-5">
+                      <div>{h.id}</div>
+                      {row.tag && <div className="mt-1"><Chip tone={tone} wrap testId={`chip-register-${h.id}`}>{row.tag}</Chip></div>}
+                    </td>
                     <td className="min-w-[16rem] px-2 py-2.5">
                       <div className="text-sm">{h.hypothesis}</div>
                       <div className="mt-1 text-xs text-muted-foreground"><span className="font-medium text-foreground/80">Kill if:</span> {h.kill_if}</div>
+                      {row.status && (
+                        <details className="mt-1">
+                          <summary className="cursor-pointer text-xs text-muted-foreground">Status note from the CSV</summary>
+                          <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{row.status}</p>
+                        </details>
+                      )}
                     </td>
-                    <td className="py-2.5 pl-2 pr-4 text-xs text-muted-foreground sm:pr-5">{h.owner || "–"}</td>
+                    <td className="py-2.5 pl-2 pr-4 text-xs text-muted-foreground sm:pr-5">{h.owner || "–"}{h.priority ? ` · P${h.priority}` : ""}</td>
                   </tr>
-                ))}
+                  );
+                })}
               </tbody>
             </table>
           </div>
-          <button type="button" onClick={() => setShowOpen((s) => !s)} data-testid="button-toggle-open-slots"
-            className="mt-3 inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
-            aria-expanded={showOpen}>
-            <ChevronDown className={`h-3.5 w-3.5 transition-transform ${showOpen ? "rotate-180" : ""}`} aria-hidden />
-            {showOpen ? "Hide" : "Show"} {open} open slots
-          </button>
-          {showOpen && (
-            <p className="mt-2 text-xs text-muted-foreground">
-              {r.hypotheses.filter(isOpen).map((h: any) => h.id).join(", ")}: add from the market survey or reading.
-            </p>
+          {open > 0 && (
+            <>
+              <button type="button" onClick={() => setShowOpen((s) => !s)} data-testid="button-toggle-open-slots"
+                className="mt-3 inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
+                aria-expanded={showOpen}>
+                <ChevronDown className={`h-3.5 w-3.5 transition-transform ${showOpen ? "rotate-180" : ""}`} aria-hidden />
+                {showOpen ? "Hide" : "Show"} {open} open slots
+              </button>
+              {showOpen && (
+                <p className="mt-2 text-xs text-muted-foreground">
+                  {r.hypotheses.filter(isOpen).map((h: any) => h.id).join(", ")}: add from the market survey or reading.
+                </p>
+              )}
+            </>
           )}
         </Panel>
-      </div>
     </div>
   );
 }
@@ -366,6 +532,9 @@ function H1View() {
           sub={`CI ${cents(pre.overall.ci_low_c)} to ${cents(pre.overall.ci_high_c)}`} />
         <Kpi testId="kpi-h1-reversals" label="Windows with a losing favourite" value={`${pre.overall.windows_with_loss}`} sub={`of ${pre.overall.windows} with 90¢+ buys`} />
       </div>
+      {pre.carried_forward && (
+        <p className="text-xs leading-relaxed text-muted-foreground" data-testid="text-h1-carried">{pre.carry_note}</p>
+      )}
 
       <div className="grid gap-4 lg:grid-cols-2">
         <Panel title="Taker P&L by price paid" sub="Cents per contract after fee, 95% CI resampling whole windows" testId="chart-h1-price">
@@ -523,7 +692,7 @@ function H2H3View() {
         </Panel>
 
         <Panel title="H2 kill check" sub="Mispricing must beat NO-side fee plus half the spread" testId="panel-h2-kill"
-          right={<Chip tone={h2.gap_c > cost ? "pass" : "kill"} testId="status-h2">{h2.gap_c > cost ? "Clears costs" : "Inside costs"}</Chip>}>
+          right={<Chip tone={(registerRows().find((h) => h.id === "H2")?.tone ?? "open") as Tone} wrap testId="status-h2">{registerRows().find((h) => h.id === "H2")?.tag || "H2"}</Chip>}>
           <div className="space-y-4">
             <div>
               <div className="mb-1 flex justify-between text-xs"><span>Mispricing (price − YES rate)</span><span className="num">{cents(h2.gap_c, 2, false)}</span></div>
@@ -615,8 +784,23 @@ function ScannerView() {
         <Kpi testId="kpi-scan-twosided" label="With a two-sided quote" value={int(s.two_sided)} sub={pct(s.two_sided / s.markets, 0) + " of markets"} />
         <Kpi testId="kpi-scan-riskless" label="Riskless flags" value={`${s.riskless.length}`} sub={`worth $${s.riskless.reduce((a: number, f: any) => a + (f.dollars || 0), 0).toFixed(0)} at top of book`} />
         <Kpi testId="kpi-scan-conditional" label="Conditional flags" value={`${s.conditional_count}`} sub="need exhaustive outcomes" />
-        <Kpi testId="kpi-scan-github" label="Latest GitHub run" value={`${s.github_run.seconds}s`} sub={`${s.github_run.riskless} riskless, ${s.github_run.conditional} conditional`} />
+        <Kpi testId="kpi-scan-snapshot" label="Committed snapshot" value={s.snapshot_ts ? fmtDate(s.snapshot_ts) : "–"} sub={`${int(s.markets)} markets in data/snapshots`} />
       </div>
+      {(snap.audit?.verdicts ?? []).filter((v: any) => v.id === "H4" || v.id === "H5").length > 0 && (
+        <Panel title="6 December audit" sub="One daily snapshot cannot show that 10-second violations are rare." testId="panel-scan-audit">
+          <div className="space-y-3">
+            {snap.audit.verdicts.filter((v: any) => v.id === "H4" || v.id === "H5").map((v: any) => (
+              <div key={v.id} data-testid={`audit-scan-${v.id}`}>
+                <div className="flex items-center gap-2">
+                  <span className="text-xs font-semibold">{v.id}</span>
+                  <Chip tone={v.tone as Tone} wrap>{v.tag}</Chip>
+                </div>
+                <p className="mt-1 text-xs leading-relaxed text-muted-foreground"><RichText text={v.why} /></p>
+              </div>
+            ))}
+          </div>
+        </Panel>
+      )}
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
         <Panel title="Markets by category" sub={`Snapshot ${s.snapshot_ts ? fmtDateTime(s.snapshot_ts) : ""}`} testId="chart-scan-category">
@@ -738,7 +922,10 @@ export default function Dashboard() {
             </svg>
             <div className="min-w-0">
               <h1 className="truncate text-sm font-semibold sm:text-base">Prediction Research · Month one</h1>
-              <p className="text-xs text-muted-foreground" data-testid="text-snapshot-time">Kalshi · snapshot {fmtDateTime(snap.generated_at)}</p>
+              <p className="text-xs text-muted-foreground" data-testid="text-snapshot-time">
+                Kalshi · snapshot {fmtDateTime(snap.generated_at)}
+                {snap.audit?.written ? ` · audit ${snap.audit.written}` : ""}
+              </p>
             </div>
           </div>
           <div className="flex items-center gap-1">
@@ -773,8 +960,9 @@ export default function Dashboard() {
           <TabsContent value="fees"><FeesView /></TabsContent>
         </Tabs>
         <footer className="mt-8 border-t border-border pt-4 text-xs text-muted-foreground">
-          Static snapshot from public Kalshi data. Refresh with <span className="num">python3 dashboard/export_data.py</span> and rebuild.
-          Figures are calculated in this repo and are smoke-test sizes, not kill-rule samples.
+          Static snapshot rebuilt from the repo. Regenerate with <span className="num">python3 dashboard/export_data.py</span>, then rebuild.
+          Hypothesis chips copy the 6 December audit or the CSV status. Smoke-test figures are not kill-rule samples.
+          Rebuilding does not republish the public site.
         </footer>
       </main>
     </div>

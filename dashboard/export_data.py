@@ -55,11 +55,271 @@ def records(df: pd.DataFrame) -> list[dict]:
     return out
 
 
+def _read_text(path: Path) -> str:
+    return path.read_text(encoding="utf-8")
+
+
+def _read_json(path: Path) -> dict:
+    if not path.exists():
+        return {}
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def section_body(text: str, heading_prefix: str) -> str:
+    match = re.search(rf"^## {re.escape(heading_prefix)}.*$", text, re.M)
+    if not match:
+        return ""
+    rest = text[match.end():]
+    nxt = re.search(r"^## ", rest, re.M)
+    return rest[: nxt.start()] if nxt else rest
+
+
+def numbered_items(body: str) -> list[dict]:
+    return [{"n": int(m.group(1)), "text": m.group(2).strip()}
+            for m in re.finditer(r"^(\d+)\.\s+(.+)$", body, re.M)]
+
+
+def bullet_items(body: str) -> list[str]:
+    return [line[2:].strip() for line in body.splitlines() if line.startswith("- ")]
+
+
+def markdown_tables(text: str) -> list[list[dict]]:
+    """Parse GitHub-style tables. Cells are stripped of bold markers and kept otherwise verbatim."""
+    lines = text.splitlines()
+    tables: list[list[dict]] = []
+    i = 0
+    sep_re = re.compile(r"^\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)+\|?$")
+    while i < len(lines):
+        line = lines[i].strip()
+        if line.startswith("|") and i + 1 < len(lines) and sep_re.match(lines[i + 1].strip()):
+            headers = [cell.strip() for cell in line.strip().strip("|").split("|")]
+            i += 2
+            rows = []
+            while i < len(lines) and lines[i].strip().startswith("|"):
+                cells = [cell.strip().replace("**", "") for cell in lines[i].strip().strip("|").split("|")]
+                if len(cells) < len(headers):
+                    cells += [""] * (len(headers) - len(cells))
+                rows.append({headers[j]: cells[j] for j in range(len(headers))})
+                i += 1
+            tables.append(rows)
+            continue
+        i += 1
+    return tables
+
+
+def first_table(text: str, required: tuple[str, ...]) -> list[dict]:
+    for rows in markdown_tables(text):
+        if rows and all(name in rows[0] for name in required):
+            return rows
+    return []
+
+
+def tone_for(text: str) -> str:
+    """Map source wording onto a chip tone.
+
+    The words come from the audit or the CSV status. "Likely dead", a partial
+    kill, and anything the text does not call dead stay off the kill tone.
+    This never returns a pass: the repo has not recorded a keep.
+    """
+    a = (text or "").lower()
+    if "likely dead" in a:
+        return "warn"
+    if "not started" in a or "feasibility check" in a or "start recording" in a:
+        return "open"
+    if "untested" in a or "not tested" in a:
+        return "warn" if "dead" in a else "open"
+    if "dead for" in a and "only" in a:
+        return "warn"
+    if re.search(r"\bdead\b", a):
+        return "kill"
+    if "fragile" in a or re.search(r"\blead\b", a):
+        return "warn"
+    if "reopen" in a or re.search(r"\bopen\b", a):
+        return "open"
+    return "open"
+
+
+def lead_tag(text: str) -> str:
+    """First clause of a status or audit sentence, without adding words."""
+    raw = (text or "").replace("**", "").strip()
+    raw = re.sub(r"^New \d{1,2} \w+ \(R\d+\)\.\s*", "", raw)
+    raw = re.split(r";", raw, maxsplit=1)[0].strip()
+    raw = re.split(r"\.\s+", raw, maxsplit=1)[0].strip()
+    if "," in raw:
+        head = raw.split(",", 1)[0].strip()
+        if len(head) <= 32:
+            raw = head
+    return raw.rstrip(".")
+
+
+def load_audit() -> dict:
+    path = ROOT / "research/hypothesis_audit.md"
+    text = _read_text(path)
+    written = re.search(r"^Written (\d{1,2} \w+ \d{4})", text, re.M)
+    verdicts = []
+    for row in first_table(text, ("H", "Before audit", "After audit", "Why it changed or held")):
+        label = re.match(r"(H\d+)\s*(.*)", row["H"].strip())
+        if not label:
+            continue
+        after = row["After audit"].strip()
+        verdicts.append({
+            "id": label.group(1),
+            "name": label.group(2).strip(),
+            "before": row["Before audit"].strip(),
+            "after": after,
+            "why": row["Why it changed or held"].strip(),
+            "tone": tone_for(after),
+            "tag": lead_tag(after),
+        })
+    recluster = []
+    for row in first_table(text, ("Test", "Estimate", "By market", "By event", "By series")):
+        recluster.append({
+            "test": row["Test"],
+            "estimate": row["Estimate"],
+            "by_market": row["By market"],
+            "by_event": row["By event"],
+            "by_series": row["By series"],
+        })
+    return {
+        "source": "research/hypothesis_audit.md",
+        "written": written.group(1) if written else "",
+        "verdicts": verdicts,
+        "recluster": recluster,
+        "before_gate1": bullet_items(section_body(text, "What to do before Gate 1")),
+    }
+
+
+def load_discovery() -> dict:
+    path = ROOT / "research/market_discovery.md"
+    text = _read_text(path)
+    title = text.splitlines()[0]
+    written = re.search(r"\((\d{1,2} \w+ \d{4})\)", title)
+    categories = []
+    for row in first_table(text, ("Category", "$ traded, 24h", "Median spread")):
+        categories.append({
+            "category": row["Category"],
+            "series": row.get("Series", ""),
+            "markets": row.get("Markets", ""),
+            "two_sided": row.get("Two-sided", ""),
+            "traded_24h": row["$ traded, 24h"],
+            "open_interest": row.get("Open interest", ""),
+            "median_spread": row["Median spread"],
+            "maker_fee_markets": row.get("Maker-fee markets", ""),
+        })
+    shortlist = [{
+        "rank": row["Rank"],
+        "idea": row["Idea"],
+        "cost": row["Cost"],
+        "why": row["Why it ranks here"],
+    } for row in first_table(text, ("Rank", "Idea", "Cost", "Why it ranks here"))]
+    recommendation = re.search(r"^Run \*\*H13\*\* and \*\*H12\*\* as the two experiments\.$", text, re.M)
+    return {
+        "source": "research/market_discovery.md",
+        "written": written.group(1) if written else "",
+        "categories": categories,
+        "shortlist": shortlist,
+        "recommendation": "Run H13 and H12 as the two experiments." if recommendation else "",
+    }
+
+
+def load_roadmap() -> dict:
+    path = ROOT / "docs/roadmap.md"
+    text = _read_text(path)
+    note = re.search(r"These are inherited results and screening judgments\.[^\n]*", text)
+    scope = re.search(r"\*\*Current scope:\*\*\s*(.+)", text)
+    studies = []
+    for row in first_table(text, ("Study", "Evidence and next disposition")):
+        label = re.match(r"(H\d+)\s*·\s*(.*)", row["Study"].strip())
+        if not label:
+            continue
+        studies.append({
+            "id": label.group(1),
+            "name": label.group(2).strip(),
+            "disposition": row["Evidence and next disposition"].strip(),
+        })
+    return {
+        "source": "docs/roadmap.md",
+        "note": note.group(0).strip() if note else "",
+        "current_scope": scope.group(1).strip() if scope else "",
+        "studies": studies,
+    }
+
+
+def load_open_items() -> list[dict]:
+    text = _read_text(ROOT / "docs/project-status.md")
+    return numbered_items(section_body(text, "Open items"))
+
+
+def load_gates() -> list[dict]:
+    """Month-one gates from the README table, with years the repo states.
+
+    Gate 2's year is the audit's "3 January 2027". Gate 1 is "20 December" in
+    the README while project-status is dated December 2026, so that gate is 2026.
+    """
+    readme = _read_text(ROOT / "README.md")
+    audit = _read_text(ROOT / "research/hypothesis_audit.md")
+    status = _read_text(ROOT / "docs/project-status.md")
+    rows = []
+    for match in re.finditer(r"^\|\s*(Gate [12])\s*\|\s*([^|]+?)\s*\|\s*([^|]+?)\s*\|", readme, re.M):
+        rows.append({"id": match.group(1), "label": match.group(2).strip(), "needs": match.group(3).strip()})
+    if [row["id"] for row in rows] != ["Gate 1", "Gate 2"]:
+        raise RuntimeError("README gate table did not parse as Gate 1 then Gate 2")
+    if "20 December" not in rows[0]["label"] or "3 January" not in rows[1]["label"]:
+        raise RuntimeError("README gate dates changed; regeneration will not guess a year")
+    if "3 January 2027" not in audit:
+        raise RuntimeError("hypothesis_audit.md does not state Gate 2 as 3 January 2027")
+    if "December 2026" not in status:
+        raise RuntimeError("project-status.md is not dated December 2026")
+    rows[0]["date"] = "2026-12-20"
+    rows[1]["date"] = "2027-01-03"
+    return rows
+
+
+def build_register(hypotheses: list[dict], audit: dict, roadmap: dict) -> list[dict]:
+    by_audit = {row["id"]: row for row in audit["verdicts"]}
+    by_roadmap = {row["id"]: row for row in roadmap["studies"]}
+    register = []
+    for hypothesis in hypotheses:
+        reviewed = by_audit.get(hypothesis["id"])
+        basis = reviewed["after"] if reviewed else (hypothesis.get("status") or "")
+        road = by_roadmap.get(hypothesis["id"])
+        register.append({
+            "id": hypothesis["id"],
+            "hypothesis": hypothesis.get("hypothesis") or "",
+            "comes_from": hypothesis.get("comes_from") or "",
+            "test": hypothesis.get("test") or "",
+            "kill_if": hypothesis.get("kill_if") or "",
+            "code": hypothesis.get("code") or "",
+            "status": hypothesis.get("status") or "",
+            "owner": hypothesis.get("owner") or "",
+            "priority": hypothesis.get("priority") or "",
+            "audit_before": reviewed["before"] if reviewed else None,
+            "audit_after": reviewed["after"] if reviewed else None,
+            "audit_why": reviewed["why"] if reviewed else None,
+            "roadmap_disposition": road["disposition"] if road else None,
+            "tone": tone_for(basis),
+            "tag": lead_tag(basis) if basis.strip() else "",
+        })
+    return register
+
+
 # ----------------------------------------------------------------- H1 pre-test
 def h1_pretest() -> dict:
     mp, tp = ROOT / "data/h1/btc15m_markets.csv.gz", ROOT / "data/h1/btc15m_trades_last60.csv.gz"
     source = "full pull"
     if not tp.exists():
+        previous = _read_json(OUT).get("h1_pretest") or {}
+        # The full pull is gitignored. Replacing it with the one-day sample would
+        # drop the 472-window figures already published from that pull.
+        if previous.get("source") == "full pull" and previous.get("windows"):
+            kept = dict(previous)
+            kept["carried_forward"] = True
+            kept["carry_note"] = (
+                "data/h1 is not in this checkout (gitignored). These figures are the last "
+                "snapshot built from the full pull, kept so regeneration does not replace "
+                "them with the one-day sample."
+            )
+            return kept
         mp, tp = ROOT / "data/samples/h1/btc15m_markets.csv.gz", ROOT / "data/samples/h1/btc15m_trades_last60_sample.csv.gz"
         source = "committed one-day sample"
     m = pd.read_csv(mp)
@@ -110,7 +370,7 @@ def h1_pretest() -> dict:
         w = g["count"]
         daily.append({"day": d, "windows": int(g.ticker.nunique()), "pnl_c": r(100 * np.average(g.taker_pnl, weights=w), 3),
                       "losses": int(g[~g.taker_won].ticker.nunique())})
-    return {"source": source, "windows": int(m.ticker.nunique()),
+    return {"source": source, "carried_forward": False, "windows": int(m.ticker.nunique()),
             "first_close": m.close_time.min().isoformat(), "last_close": m.close_time.max().isoformat(),
             "trades": int(len(t)), "contracts": r(t["count"].sum(), 0),
             "overall": summ(fav), "by_price": by_price, "by_time": by_time, "daily": daily}
@@ -253,9 +513,7 @@ def scanner() -> dict:
             "two_sided": two_sided, "by_category": records(cat), "flags_by_kind": by_kind,
             "riskless": [f for f in flags if f["kind"] in ("H4A_all_no", "H5_nested")],
             "conditional_top": [f for f in flags if f["kind"] == "H4B_all_yes"][:25],
-            "conditional_count": sum(1 for f in flags if f["kind"] == "H4B_all_yes"),
-            "github_run": {"date": "2026-12-03", "markets": 166465, "events": 19629, "seconds": 32,
-                           "riskless": 0, "conditional": 35}}
+            "conditional_count": sum(1 for f in flags if f["kind"] == "H4B_all_yes")}
 
 
 # ----------------------------------------------------------------- fees
@@ -301,38 +559,80 @@ def research() -> dict:
         papers.append({"slug": p.stem, "title": title, "link": link.group(1) if link else None,
                        "status": status.group(1).strip() if status else "", "read_by": (reader.group(1).strip() if reader else "_")})
     hyp_filled = sum(1 for h in hyps if (h["hypothesis"] or "").strip())
-    return {"hypotheses": hyps, "hypotheses_filled": hyp_filled, "hypotheses_target": 15,
+    return {"hypotheses": hyps, "hypotheses_filled": hyp_filled, "hypotheses_target": len(hyps),
             "survey_rows": len(survey), "survey_filled": len(filled), "survey_by_owner": by_owner, "papers": papers,
             "papers_checked": sum(1 for p in papers if "not yet checked" not in p["status"])}
 
 
-def main() -> None:
+def _workstreams(res: dict, status_doc: str, recorder_windows: int, recorder_source: str) -> list[dict]:
+    survey_done = res["survey_rows"] > 0 and res["survey_filled"] == res["survey_rows"] and "40 of 40" in status_doc
+    if survey_done:
+        survey_state = "done"
+    elif res["survey_filled"] == 0:
+        survey_state = "todo"
+    else:
+        survey_state = "active"
+    ids = [h["id"] for h in res["hypotheses"]]
+    span = ""
+    if ids and ids == [f"H{i}" for i in range(1, len(ids) + 1)]:
+        span = f" (H1–H{len(ids)})"
+    if res["hypotheses_target"] and res["hypotheses_filled"] == res["hypotheses_target"] and res["hypotheses_filled"] >= 15:
+        hyp_state = "done"
+    elif res["hypotheses_filled"] == 0:
+        hyp_state = "todo"
+    else:
+        hyp_state = "active"
+    return [
+        {"n": 1, "name": "Workspace repo", "owner": "Hugo", "state": "done", "detail": "Private repo, tests and daily scan on GitHub"},
+        {"n": 2, "name": "Mechanics note", "owner": "Alvaro", "state": "done", "detail": "Fees, rounding, settlement; fee question answered"},
+        {"n": 3, "name": "Market survey", "owner": "Both", "state": survey_state,
+         "detail": f"{res['survey_filled']} of {res['survey_rows']} rows filled"},
+        {"n": 4, "name": "Data inventory", "owner": "Alvaro", "state": "done", "detail": "research/data_sources.md"},
+        {"n": 5, "name": "Literature notes", "owner": "Both", "state": "active",
+         "detail": f"{len(res['papers'])} notes seeded, {res['papers_checked']} checked against the paper"},
+        {"n": 6, "name": "Hypothesis database", "owner": "Both", "state": hyp_state,
+         "detail": f"{res['hypotheses_filled']} of {res['hypotheses_target']} rows written{span}"},
+        {"n": 7, "name": "Scanner and recorder", "owner": "Hugo", "state": "active",
+         "detail": f"Built; recorder {recorder_windows} of 500 windows in {recorder_source}"},
+    ]
+
+
+def build_snapshot() -> dict:
+    """Assemble the dashboard snapshot from repo files. Does not write it."""
+    status_doc = _read_text(ROOT / "docs/project-status.md")
+    updated = re.search(r"^Last updated ([^.]+)\.", status_doc, re.M)
     res = research()
-    snap = {
+    audit = load_audit()
+    roadmap = load_roadmap()
+    res["register"] = build_register(res["hypotheses"], audit, roadmap)
+    recorder = h1_recorder()
+    return {
         "generated_at": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
         "plan_date": "2026-12-03",
-        "gates": [
-            {"id": "Gate 1", "date": "2026-12-20", "needs": "Mechanics note, survey, data inventory, literature notes, hypothesis database, recorder running"},
-            {"id": "Gate 2", "date": "2027-01-03", "needs": "H1 to H5 tested against kill rules; keep or kill each"},
-        ],
-        "workstreams": [
-            {"n": 1, "name": "Workspace repo", "owner": "Hugo", "state": "done", "detail": "Private repo, tests and daily scan on GitHub"},
-            {"n": 2, "name": "Mechanics note", "owner": "Alvaro", "state": "done", "detail": "Fees, rounding, settlement; fee question answered"},
-            {"n": 3, "name": "Market survey", "owner": "Both", "state": "todo" if res["survey_filled"] == 0 else "active",
-             "detail": f"{res['survey_filled']} of {res['survey_rows']} rows filled"},
-            {"n": 4, "name": "Data inventory", "owner": "Alvaro", "state": "done", "detail": "research/data_sources.md"},
-            {"n": 5, "name": "Literature notes", "owner": "Both", "state": "active",
-             "detail": f"{len(res['papers'])} notes seeded, {res['papers_checked']} checked against the paper"},
-            {"n": 6, "name": "Hypothesis database", "owner": "Both", "state": "active",
-             "detail": f"{res['hypotheses_filled']} of {res['hypotheses_target']} rows written"},
-            {"n": 7, "name": "Scanner and recorder", "owner": "Hugo", "state": "active", "detail": "Built; recorder needs an always-on machine"},
-        ],
+        "status_as_of": updated.group(1) if updated else "",
+        "gates": load_gates(),
+        "workstreams": _workstreams(res, status_doc, recorder["verdict"].get("windows", 0), recorder["source"]),
+        "open_items": load_open_items(),
+        "audit": audit,
+        "discovery": load_discovery(),
+        "roadmap": roadmap,
         "research": res,
         "fees": fees(),
         "h1_pretest": h1_pretest(),
-        "h1_recorder": h1_recorder(),
+        "h1_recorder": recorder,
         "h2_h3": h2_h3(),
         "scanner": scanner(),
+        "generated_from": [
+            "research/hypotheses.csv",
+            "research/hypothesis_audit.md",
+            "research/market_discovery.md",
+            "research/market_survey.csv",
+            "docs/project-status.md",
+            "docs/roadmap.md",
+            "README.md",
+            "data/snapshots",
+            "data/flags",
+        ],
         "sources": {
             "fee_schedule": "https://kalshi.com/docs/kalshi-fee-schedule.pdf",
             "fee_rounding": "https://docs.kalshi.com/getting_started/fee_rounding",
@@ -343,9 +643,14 @@ def main() -> None:
             "repo": "https://github.com/alvaro728/prediction-research",
         },
     }
+
+
+def main() -> None:
+    snap = build_snapshot()
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(json.dumps(snap, separators=(",", ":"), default=str))
-    print(f"wrote {OUT.relative_to(ROOT)} ({OUT.stat().st_size / 1024:.0f} KB)")
+    ids = [h["id"] for h in snap["research"]["hypotheses"]]
+    print(f"wrote {OUT.relative_to(ROOT)} ({OUT.stat().st_size / 1024:.0f} KB); hypotheses {ids[0]}–{ids[-1]} ({len(ids)})")
 
 
 if __name__ == "__main__":
