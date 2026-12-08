@@ -35,5 +35,5 @@ Add one file per repo or bot (`bot-<name>.md`) with the same five lines: what it
 
 ## Sources still to check (H12 to H17)
 
-The eleven notes above are unchanged. A stub list of sources that feed H12 to H17, and the Kalshi Research prior already cited for H11, is in [to-check-h12-h17.md](to-check-h12-h17.md). Those rows have not been checked against the source. Do not copy their register paraphrases into the hypothesis table until a real note exists.
+The table above has 22 notes, including the H12–H17 notes added on `main` in PR #14. A stub list of sources that still have no note is in [to-check-h12-h17.md](to-check-h12-h17.md). Those rows have not been checked against the source. Do not copy their register paraphrases into the hypothesis table until a real note exists.
 

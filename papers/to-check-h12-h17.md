@@ -1,8 +1,8 @@
 # Sources still to check: H12 to H17 (and the H11 prior)
 
-Written Sunday 6 December 2026, about 5:30 PM ET. These are bibliography stubs, not literature notes.
+Written Sunday 6 December 2026, about 5:30 PM ET. Refreshed 8 December 2026 against `main` `860b030`. These are bibliography stubs, not literature notes.
 
-`papers/README.md` says: "Check each line against the paper before it moves into the hypothesis table." The eleven existing notes are still seeded and not replicated. The sources below feed H12 to H17 (and the Kalshi Research prior already cited for H11) and have no notes file yet.
+`papers/README.md` has 22 notes after PR #14. Notes that are already on `main` are not repeated here, including Moshrefi (H15, H17), Angelini and De Angelis (H16), and Borenstein, Cameron and Gilbert 1997 (H14, the rockets-and-feathers citation). The sources below still have no notes file.
 
 **Do not treat the register's paraphrases, or the one-line "claim" column below, as findings.** Those phrases are copied from `research/hypotheses.csv` and `research/hypothesis_audit.md` so a reader knows why the source was listed. They have not been checked against the source in this pass. No abstract, number, or result in this file is newly claimed.
 
@@ -20,9 +20,6 @@ Priority before Gate 2, from the 6 Dec R3 closeout: palashpawar and benw13 (the 
 | `bot-danmcinerney-kalshi-analysis.md` | DanMcInerney / kalshi-analysis | https://github.com/DanMcInerney/kalshi-analysis/blob/main/README.md | H12 | Audit: NO-side maker the clearest outlier. Commit and date not pinned here. | URL listed; not read |
 | `bot-palashpawar-kalshi-earnings-edge.md` | palashpawar / kalshi-earnings-edge | https://github.com/palashpawar/kalshi-earnings-edge | H12 (counter) | Audit and register: an earnings-mention backtest of +4.1c went to -3.6c out of sample. **Check this first.** | URL listed; not read |
 | `bot-benw13-mention-maker-fwd.md` | benw13 / prediction-market-research, mention-maker forward test | https://github.com/benw13/prediction-market-research/blob/main/HYPOTHESES_MENTION_MAKER_FWD.md | H12 (counter) | Audit and register: another test found the edge was the spread. **Check this first.** | URL listed; not read |
-| `moshrefi-arxiv-2607.14430.md` | Moshrefi, arXiv 2607.14430 | https://arxiv.org/abs/2607.14430 | H15, H17 | Register: 23M Kalshi moneyline trades; combo overpricing grows with leg count. Audit: same paper, calibration turns step-like near expiry (the H17 lead). Title, date and those figures are unchecked here. | arXiv id as in the register; not read |
-| `angelini-de-angelis-arxiv-2606.07811.md` | Angelini and De Angelis, arXiv 2606.07811 | https://arxiv.org/abs/2606.07811 | H16 | Register and audit: NBA on Kalshi, prices move about 0.64 for each 1.00 change in a benchmark win probability, with later drift, stronger when liquidity is low. Unchecked here. | arXiv id as in the register; not read |
-| *(none yet)* | "Rockets and feathers" lag from wholesale to retail gasoline | Not cited as a paper in the register | H14 | The register states the stylized fact without a bibliographic item. Identify a source, write the citation down, then write a note. Do not invent a paper. | Source not identified |
 
 H13 and H19 are mechanism / data-source leads from the 6 December market survey, not from a paper in this list. H18's FedWatch comparison is a recording task, not a literature note.
 

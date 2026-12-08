@@ -1,14 +1,14 @@
 # Register consistency check (csv, status doc, dashboard, Perplexity blurb)
 
-Written Sunday 6 December 2026, about 5:30 PM ET. Read-only check. Exact edits are listed; they are not applied in this change set, except for the new stub list in `papers/to-check-h12-h17.md` and a pointer in `papers/README.md`.
+Written Sunday 6 December 2026, about 5:30 PM ET. Refreshed 8 December 2026 against `main` `860b030`. Read-only check. Exact edits are listed; they are not applied in this change set, except the stub list in `papers/to-check-h12-h17.md` and the pointer in `papers/README.md`.
 
-The docs that still call the repo private, and the historical-cutoff sentence in `research/data_sources.md`, are owned by the Analyst and were not edited here. The cutoff is already corrected to 7 October 2026 on PR #4; it is still "then 4 Oct 2026" on `main`.
+PR #12 made the status and dashboard docs say the repo is public. That edit is dropped below. `research/data_sources.md` on `main` still says the historical cutoff was "then 4 Oct 2026". PR #4 already says 7 October 2026. `papers/` has 22 notes after PR #14. `docs/project-status.md` and `docs/dashboard-guide.md` still say 11.
 
 ## Sources compared
 
 | Source | What was read | As of |
 |---|---|---|
-| `research/hypotheses.csv` on `origin/main` (`8d2ae92`) | All 19 rows, owners, status, kill rules | 5:19 PM ET 6 Dec (H18 logger merge, PR #11) |
+| `research/hypotheses.csv` on `origin/main` (`860b030`; the csv is unchanged since `8d2ae92`) | All 19 rows, owners, status, kill rules | 8 Dec 2026 refresh; H18 logger merge was PR #11 |
 | Same file on PR #4 (`da0ca67`) | Only H12 and H13 `kill_if` cells differ | 5:20 PM ET 6 Dec |
 | `docs/project-status.md` | Same on `main` and PR #4 | Last updated 6 Dec 2026 |
 | `docs/dashboard-guide.md` | Same on `main` and PR #4 | Snapshot date printed as 3 December 2026 |
@@ -19,16 +19,16 @@ The docs that still call the repo private, and the historical-cutoff sentence in
 
 ## Where they disagree
 
-The live register is `research/hypotheses.csv` on `main` (19 rows, H1 to H19). The public site and the Perplexity blurb still describe an earlier month-one snapshot (H1 to H5 or H1 to H10, survey not started). `docs/project-status.md` is mostly on the 6 Dec audit, but still calls the repo private and still lists H18 as not yet recording.
+The live register is `research/hypotheses.csv` on `main` (19 rows, H1 to H19). The public site and the Perplexity blurb still describe an earlier month-one snapshot (H1 to H5 or H1 to H10, survey not started). `docs/project-status.md` says the repo is public (PR #12) and still lists H18 as not yet recording. It still says 11 paper notes.
 
 | Fact | `hypotheses.csv` (`main`) | `docs/project-status.md` | Live dashboard (pplx.app) | `docs/dashboard-guide.md` | Perplexity project description |
 |---|---|---|---|---|---|
 | How many hypotheses | 19 rows, H1–H19 | H1 to H19 written; audit of H1 to H11 | Workstream 6: "10 of 15 rows written". Gate 2 still "H1 to H5". No H12–H19 cards in the 3 Dec snapshot | "five ideas (H1 to H5)"; "10 of 15"; "five slots are empty" | "hypotheses H1 to H10 with kill rules" |
 | Market survey | Not in the csv; the survey file itself is 40 of 40 | 40 of 40, 6 Dec snapshot | "0 of 40 rows filled" | "0 of 40", "Not started" | not mentioned |
-| Repo visibility | n/a | "This repo (private)" | Guide still says private; the live bundle's "private" hits are mostly JavaScript private-field helpers, not a verdict | "Repo" link "private, so you need to be signed in as alvaro728"; footer "GitHub: prediction-research, private" | "the prediction-research GitHub repo" (no visibility word). The repo is public |
+| Repo visibility | n/a | "This repo (public)" after PR #12 | Not re-fetched on 8 Dec. On 6 Dec the live bundle's "private" hits were mostly JavaScript private-field helpers | "Repo" opens the GitHub project (public); footer says public (PR #12) | "the prediction-research GitHub repo" (no visibility word). The repo is public |
 | H18 recording | Status still "Start recording before 9 Dec. Maker fees apply." Owner Hugo | Open item 6: "start recording CME FedWatch and KXFEDDECISION daily before the 9 December decision" | Not in the 3 Dec snapshot (no "H18" string in the live bundle) | Not in the 3 Dec guide | not mentioned |
 | H12 / H13 pre-reg and R3 pick | Both "Not started". `kill_if` on `main` is the pre-amendment text; PR #4 updates both cells | Open item 2: "agree the two experiments (recommended H13 and H12). Write the H12 and H11 pre-registrations" | Not on the live site. Regen snapshot already records the 6 Dec recommendation | Not updated | not mentioned |
-| Literature notes | n/a | "11 notes, all seeded" | Workstream 5: 11 notes, 0 checked (same in the 6 Dec regen snapshot) | 11 notes started, 0 checked | not mentioned |
+| Literature notes | n/a. `papers/` has 22 notes after PR #14 | Still "11 notes, all seeded" | Not re-fetched. The 6 Dec bundle and the regen snapshot said 11 notes, 0 checked | Still "11 notes started, 0 checked" | not mentioned |
 | H1 recorder | "Recorder running (REST proxy mode)… 13 of 500 windows" on the csv (3 Dec figures) | Same 13 of 500 in the results list | 13 of 500 | 13 of 500 | not mentioned |
 
 H11 wording is consistent in direction but not in role: the csv and the audit still use the original "index and currency ranges" sentence and describe a retarget to economics and Fed; `docs/roadmap.md` says to keep the original index/FX hypothesis and register macro/Fed separately; PR #4 keeps the register sentence unchanged and freezes the confirmatory list as the ten Economics series, with index/FX left out unless Q1 is changed before lock. That is a documented tension, not a typo. It should not be "fixed" in the csv without Alvaro.
@@ -37,10 +37,15 @@ H11 wording is consistent in direction but not in role: the csv and the audit st
 
 Edits marked **Analyst** or **Alvaro (republish)** are listed only. They are not part of this branch. Edits marked **Chief of Staff** are a draft blurb only; the Perplexity project was not written to.
 
-### A. `docs/project-status.md` (Analyst; the private-repo wording is already on their list)
+### Already on `main` (dropped)
 
-1. Line 10. Change `This repo (private)` to `This repo (public)`, once the Analyst's visibility-doc PR (open PR #1 notes the mismatch) is the agreed vehicle. Do not change GitHub visibility.
-2. Results list, or open item 6. H18 is no longer "start recording". On `main`, PR #11 merged at 5:19 PM ET 6 Dec: "H18: daily KXFEDDECISION vs derived FedWatch logger". The Data bot reported the first snapshot at 4:47:58 PM ET 6 Dec, 50 rows across 10 `KXFEDDECISION` meetings, with weekday runs about 5:15 PM ET, and FedWatch probabilities **derived** (Yahoo delayed ZQ plus NY Fed EFFR), not official CME. Alvaro's 6 Dec decision was to use that free rebuilt-FedWatch logger, not PR #2. Suggested replacement for item 6: "H18 is recording (first snapshot 4:47:58 PM ET 6 Dec; logger on `main` via PR #11). Evidence is proxy-based (`fedwatch_source = derived_zq`). Official CME FedWatch was not used. Confirm a snapshot on 9 Dec given the sleeping box."
+- Repo visibility in `docs/project-status.md` and `docs/dashboard-guide.md`. PR #12. PR #1, the mismatch note, is closed. GitHub visibility was not changed.
+- Literature notes for the H12–H17 sources that PR #14 added. `papers/` has 22 notes. The stub list no longer includes Moshrefi, Angelini and De Angelis, or an unidentified rockets-and-feathers paper. Borenstein, Cameron and Gilbert 1997 is the H14 note.
+
+### A. `docs/project-status.md` (Analyst)
+
+2. Results list, or open item 6. H18 is no longer "start recording". On `main`, PR #11 merged at 5:19 PM ET 6 Dec: "H18: daily KXFEDDECISION vs derived FedWatch logger". The Data bot reported the first snapshot at 4:47:58 PM ET 6 Dec, 50 rows across 10 `KXFEDDECISION` meetings, with weekday runs about 5:15 PM ET, and FedWatch probabilities **derived** (Yahoo delayed ZQ plus NY Fed EFFR), not official CME. Alvaro's 6 Dec decision was to use that free rebuilt-FedWatch logger. PR #2 is closed. Suggested replacement for item 6: "H18 is recording (first snapshot 4:47:58 PM ET 6 Dec; logger on `main` via PR #11). Evidence is proxy-based (`fedwatch_source = derived_zq`). Official CME FedWatch was not used. Confirm a snapshot on 9 Dec given the sleeping box."
+2a. Line 15. `papers/` is 22 notes after PR #14, not "11 notes, all seeded". Do not mark them checked unless each file says so.
 3. Open item 2. Alvaro already chose R3 as H13 and H12 and asked to lock PR #4 by Friday 11 December 2026. Replace "agree the two experiments" with that decision, and point at PR #4.
 4. Open item 3 can point at `research/h11_event_clustered_rerun.md` for the Polymarket-by-event plan (this branch) and at PR #4 for the Kalshi pre-reg. The re-run itself has not been executed.
 5. Optional, after partners confirm: note that Hugo merged `codex/kalshi-market-data-collector` to `main` at 4:36 PM ET 6 Dec with no PR (commit `33bc6f9`), which sits beside the "no merges without Alvaro's yes" rule.
@@ -59,10 +64,8 @@ The guide is a 3 December companion to the live site. After Alvaro approves a re
 
 11. Line 3. Snapshot date: 6 December 2026 (or whatever `generated_at` the published build actually has).
 12. Line 7. "five ideas (H1 to H5)" → the register is H1 to H19; month-one Gate 2 still emphasises H1–H5 plus the R3 tests H13 and H12.
-13. Line 47 and line 240. "private" / "signed in as alvaro728" → the repo is public. Analyst owns this wording.
 14. Line 63. Gate 2 is no longer only "H1 to H5".
-15. Lines 65–66 and 76, 79. "10 of 15" → "19 of 19"; "0 of 40" / "Not started" → "40 of 40", filled 6 Dec.
-16. Workstream 1 in the guide still calls the repo private by implication if it repeats the old table; keep it consistent with item 13.
+15. Lines 65–66 and 76, 79. "10 of 15" → "19 of 19"; "0 of 40" / "Not started" → "40 of 40", filled 6 Dec. Line 78 still says "11 notes started"; `papers/` has 22.
 
 ### D. Live dashboard (Alvaro must approve each republish)
 
@@ -88,4 +91,4 @@ Do not start a Perplexity session to apply this.
 
 ## Open pull requests this check touched (none were merged)
 
-As of 5:27 PM ET 6 Dec, open PRs on the repo included #1 (visibility-doc note), #2 (H18 logger; not the chosen logger), #3 (dashboard regen), #4 (H11/H12/H13 pre-regs; lock target 11 Dec), #5 (H1 always-on recorder), #6 (Polymarket official API sample), #12, and #13 (H2 bid/ask event-clustered rerun). PR #11 (H18 derived-FedWatch logger) is already on `main`.
+As of 8 December 2026, PR #12 (public-repo wording) and PR #14 (H12–H17 literature notes) are merged. PR #1 (visibility-doc note) and PR #2 (the other H18 logger) are closed. PR #11 (the derived-FedWatch logger) is on `main`. Still open when this note was refreshed: #3 (dashboard regen), #4 (H11/H12/H13 pre-regs; lock target 11 Dec), #5 (H1 always-on recorder), #6 (Polymarket official API sample), and #13 (H2 bid/ask event-clustered rerun). Later draft PRs are not part of this check.

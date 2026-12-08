@@ -171,6 +171,6 @@ Tests, if added, should check: the regex and first-match order in `finance_types
 ## 8. What this plan does not do
 
 - It does not run the re-run or print a new interval.
-- It does not change `research/preregistrations/H11.md`, `hypotheses.csv` `kill_if`, `research/data_sources.md`, or the docs that still say the repo is private.
+- It does not change `research/preregistrations/H11.md`, `hypotheses.csv` `kill_if`, or `research/data_sources.md`. PR #12 already says the repo is public in the status and dashboard docs.
 - It does not add index or FX Kalshi tickers.
 - It does not read any Kalshi price, trade, book or `result` for these series.
