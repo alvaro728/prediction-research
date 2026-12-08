@@ -33,3 +33,7 @@ The notes are seeded from the research plan's evidence table. Every figure is as
 
 Add one file per repo or bot (`bot-<name>.md`) with the same five lines: what it claims, what data it uses, what it does, what we can test, and what does not transfer.
 
+## Sources still to check (H12 to H17)
+
+The table above has 22 notes, including the H12–H17 notes added on `main` in PR #14. A stub list of sources that still have no note is in [to-check-h12-h17.md](to-check-h12-h17.md). Those rows have not been checked against the source. Do not copy their register paraphrases into the hypothesis table until a real note exists.
+
