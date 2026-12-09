@@ -56,12 +56,36 @@ class FakeKalshi:
 
 
 def test_windows_follow_the_prereg_and_each_markets_close():
-    # Sunday 6 Dec 2026. KXTSAW closes 23:59 EST that night (04:59 UTC Monday).
+    from zoneinfo import ZoneInfo
+    ny = ZoneInfo("America/New_York")
+    # Week ending Sunday 6 Dec 2026. Close is 23:59 EST (04:59 UTC Monday).
+    # Open is Friday 4 Dec 09:00 EST, not Sunday morning.
     tsaw_close = "2026-12-07T04:59:00Z"
-    assert not market_in_window("KXTSAW", _market("KXTSAW-26DEC06", 0.4, 0.5, tsaw_close), utc(2026, 12, 6, 9, 59))
-    assert market_in_window("KXTSAW", _market("KXTSAW-26DEC06", 0.4, 0.5, tsaw_close), utc(2026, 12, 6, 10, 0))
-    assert not market_in_window("KXTSAW", _market("KXTSAW-26DEC06", 0.4, 0.5, tsaw_close), utc(2026, 12, 5, 18, 0))
-    assert not market_in_window("KXTSAW", _market("KXTSAW-26DEC06", 0.4, 0.5, tsaw_close), utc(2026, 12, 7, 4, 59))
+    tsaw = _market("KXTSAW-26DEC06", 0.4, 0.5, tsaw_close)
+    before = datetime(2026, 12, 4, 8, 59, 59, tzinfo=ny)
+    opened = datetime(2026, 12, 4, 9, 0, 0, tzinfo=ny)
+    assert before.astimezone(timezone.utc) == utc(2026, 12, 4, 13, 59, 59)
+    assert opened.astimezone(timezone.utc) == utc(2026, 12, 4, 14, 0)
+    assert not market_in_window("KXTSAW", tsaw, before)
+    assert market_in_window("KXTSAW", tsaw, opened)
+    assert series_due("KXTSAW", before) is False
+    assert series_due("KXTSAW", opened) is True
+    assert series_due("KXTSAW", datetime(2026, 12, 5, 15, 0, tzinfo=ny))  # Saturday
+    assert series_due("KXTSAW", datetime(2026, 12, 6, 23, 0, tzinfo=ny))  # Sunday
+    assert not market_in_window("KXTSAW", tsaw, datetime(2026, 12, 3, 12, 0, tzinfo=ny))  # Thursday
+    assert not market_in_window("KXTSAW", tsaw, utc(2026, 12, 7, 4, 59))  # at close
+
+    # July: 09:00 is EDT (UTC-4), so the same wall time is 13:00 UTC, not 14:00.
+    july_close = "2026-07-06T03:59:00Z"  # Sunday 5 Jul 2026 23:59 EDT
+    july = _market("KXTSAW-26JUL05", 0.4, 0.5, july_close)
+    july_before = datetime(2026, 7, 3, 8, 59, tzinfo=ny)
+    july_open = datetime(2026, 7, 3, 9, 0, tzinfo=ny)
+    assert july_before.weekday() == 4 and july_open.weekday() == 4
+    assert july_open.astimezone(timezone.utc) == utc(2026, 7, 3, 13, 0)
+    assert not market_in_window("KXTSAW", july, july_before)
+    assert market_in_window("KXTSAW", july, july_open)
+    assert market_in_window("KXTSAW", july, datetime(2026, 7, 5, 23, 58, tzinfo=ny))
+    assert not market_in_window("KXTSAW", july, datetime(2026, 7, 6, 0, 0, tzinfo=ny))
 
     # KXTSAD: 05:00 New York on the close's New York date, not the previous afternoon, not until noon.
     tsad_close = "2026-12-07T11:59:00Z"  # 06:59 EST
@@ -102,8 +126,22 @@ def test_windows_follow_the_prereg_and_each_markets_close():
 
 
 def test_skipping_h1_slots_fails_f5_and_iso_weeks_are_utc():
+    # The 140/900 skip is per quarter-hour, so a longer KXTSAW window does not
+    # change the ceiling. The one-per-second non-H1 cap is unchanged too.
     assert f5_ceiling_if_h1_slots_skipped() < 0.95
     assert f5_ceiling_if_h1_slots_skipped() == (900 - 140) / 900
+    from zoneinfo import ZoneInfo
+    ny = ZoneInfo("America/New_York")
+    # Friday 4 Dec 2026 00:00 through Monday 7 Dec 00:00 New York.
+    # Due time is Friday 09:00 through Sunday 24:00: 63 hours, 15s polls.
+    start = datetime(2026, 12, 4, 0, 0, tzinfo=ny)
+    end = datetime(2026, 12, 7, 0, 0, tzinfo=ny)
+    slots = expected_slots("KXTSAW", start, end)
+    assert len(slots) == 63 * 3600 // 15
+    assert slots[0] == datetime(2026, 12, 4, 9, 0, tzinfo=ny).timestamp()
+    hour = expected_slots("KXTSAW", datetime(2026, 12, 4, 8, 0, tzinfo=ny), datetime(2026, 12, 4, 10, 0, tzinfo=ny))
+    assert len(hour) == 3600 // 15
+    assert not series_due("KXTSAW", datetime(2026, 12, 4, 8, 59, tzinfo=ny))
     start, end = iso_week_bounds(utc(2026, 12, 6, 18, 0))
     assert start == utc(2026, 11, 30, 0, 0)
     assert end - start == timedelta(days=7)

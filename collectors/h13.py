@@ -17,9 +17,14 @@ fetched during the H1 window; the scheduled top-of-book poll still is.
 
 Windows (section 4), close is each market's ``close_time``
 ----------------------------------------------------------
-* KXTSAW: Sunday 05:00 America/New_York (stand-in for "Sunday morning", when
-  the week's Saturday TSA count is first expected; the draft says the clock
-  time is measured, not known) until that market's close.
+* KXTSAW: Friday 09:00 America/New_York of the market week until that market's
+  close (Sunday 11:59 PM ET). Thursday's TSA count is the latest day public
+  at the Sunday close. Wayback snapshots of tsa.gov for 1-8 Nov 2026 (one
+  week) show that count appearing between Friday 06:15 and 20:15 ET, and the
+  Kalshi TSAW rulebook says daily figures post by 9am ET the next day. 09:00
+  is the rulebook time; the snapshots do not pin it inside that gap. Weekend
+  counts are not posted until Monday, so the old Sunday-morning open is wrong.
+  More weeks, including Thanksgiving week, are still unchecked.
 * KXTSAD: 05:00 America/New_York on the New York date of ``close_time`` until
   ``close_time``. Not a stop at 12:00.
 * KXHIGHNY and KXRAIN: 10:00 local standard time on the climate day until
@@ -42,9 +47,13 @@ dropped because H1 is recording.
 
 The H1 window is the last 120s of each UTC quarter-hour plus 20s after it:
 140/900 of slots. Skipping them caps F5 at 84.4%, under the 95% bar in
-section 7. H13 therefore still makes the top-of-book poll in that window.
-Full-book calls wait. The shared limiter allows other roles at most one
-Kalshi request per second then, on top of the 0.15s global spacing.
+section 7. That fraction does not change when KXTSAW's window gets longer,
+because the skipped share is the same in every quarter-hour. H13 therefore
+still makes the top-of-book poll in that window. Full-book calls wait. The
+shared limiter allows other roles at most one Kalshi request per second then,
+on top of the 0.15s global spacing. Friday through Sunday, KXTSAW is due
+together with the weather series: three event reads per 15s is 0.2 req/s,
+still inside the one-per-second cap.
 
 A poll with an API error, a stale quote, a crossed book (yes bid above yes
 ask), or a gap over 45s since the previous successful poll is logged with
@@ -130,7 +139,10 @@ def series_due(series: str, moment: datetime) -> bool:
     local = moment.astimezone(NY)
     utc = moment.astimezone(timezone.utc)
     if series == "KXTSAW":
-        return local.weekday() == 6 and local.hour >= 5
+        # Friday 09:00 New York through Sunday. Close is Sunday 23:59 ET.
+        if local.weekday() == 4:
+            return local.hour > 9 or local.hour == 9
+        return local.weekday() in (5, 6)
     if series == "KXTSAD":
         return local.hour >= 5 and utc.hour < 12
     if series == "KXHIGHNY":
@@ -166,11 +178,13 @@ def rain_offset(market: dict) -> tuple[int, bool]:
 
 def window_open(series: str, market: dict, close: datetime) -> datetime | None:
     if series == "KXTSAW":
+        # Friday 09:00 New York of the week that ends on the close's Sunday.
         local = close.astimezone(NY)
-        sunday = _sunday_on_or_before(local).replace(hour=5)
-        if sunday >= close:
-            sunday -= timedelta(days=7)
-        return sunday
+        sunday = _sunday_on_or_before(local)
+        friday = (sunday - timedelta(days=2)).replace(hour=9, minute=0, second=0, microsecond=0)
+        if friday >= close:
+            friday -= timedelta(days=7)
+        return friday
     if series == "KXTSAD":
         local = close.astimezone(NY)
         start = local.replace(hour=5, minute=0, second=0, microsecond=0)
