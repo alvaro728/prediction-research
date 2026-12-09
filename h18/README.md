@@ -23,6 +23,64 @@ If the CSV already on disk has a different header, the script rewrites the
 file with the union of the old and new columns (new columns first) instead
 of appending a row that would shift fields out of alignment.
 
+## Chain continuity
+
+On announcement day Kalshi finalizes that meeting's `KXFEDDECISION` event, so
+it drops out of the open-event list. The latest EFFR is still the pre-decision
+print: EFFR for date D is published on D+1, and the new target takes effect on
+D+1. Seeding the next meeting from that EFFR folds the decision into the next
+meeting. On 2026-12-09 that set January 2027's `s_pre` to 3.89 instead of about
+4.14.
+
+**Carry rule.** A past meeting stays in the FedWatch chain while
+`meeting_date >=` the EFFR effective date, it is before the first still-open
+meeting, and its date is not in the future. Dates come from finalized or closed
+`KXFEDDECISION` events, with `KNOWN_MEETING_CALENDAR` as the secondary source.
+Only open markets are written to `fed_log.csv`.
+
+**Contract-seed fallback and unseeded guard.** If a carried meeting cannot be
+computed, the next meeting is seeded from the implied rate of the dropped
+meeting's month contract (same anchor and inversion rules as the bootstrap,
+including the month-average rate when fewer than 7 post-change days remain). A
+seed more than 1.00 percentage point from the pre-decision EFFR is rejected. If
+no seed is credible, the run is marked `unseeded` and FedWatch probabilities
+are left missing.
+
+**`--dry-run`.** Live data, no append:
+
+```bash
+venv/bin/python h18/log_fed.py --dry-run
+```
+
+This runs the full computation, writes `data/h18/dry_run/`, and prints counts
+only. It does not append to `fed_log.csv`, the parquet, `last_run.json`, or
+the chain sidecar.
+
+**Sidecar.** Each normal run appends one row to `data/h18/fed_chain_log.csv`
+and stores the same record on `last_run.json` under `"chain"` (seed method,
+chain meetings, carried sources, EFFR, and the first open meeting's `s_pre`).
+The main CSV schema is unchanged. The sidecar is runtime output and is not
+committed.
+
+**Exclusions.** `data/h18/fed_log_exclusions.csv` lives on the research box and
+is not committed. It flags run `2026-12-09T17:24:39-05:00` for
+`KXFEDDECISION-27JAN` as an artifact (January seeded from the pre-decision
+EFFR).
+
+**Regression test.** No network:
+
+```bash
+pytest -q h18/test_chain_regression.py
+# or
+venv/bin/python h18/test_chain_regression.py
+```
+
+`pytest -q` collects this file (`pytest.ini` `testpaths` includes `h18`).
+Comparisons that rebuild the 2026-12-08 and 2026-12-09 rows read
+`data/h18/fed_log.csv`. The committed copy does not include those runs, so
+those tests skip. The carry-rule boundaries and the contract-seed / unseeded
+fallback still run.
+
 ## Recommended cadence
 
 **5:15 PM Eastern (17:15 America/New_York), weekdays.**
