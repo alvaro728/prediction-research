@@ -27,7 +27,7 @@ H11 reuses this layout. It was chosen after Polymarket results had already been 
 - Fillability is reported next to every P&L figure, and zero-fill opportunities stay in the denominator.
 - `power.py` regenerates the power and operating-characteristic tables in the three files. It reads no market data.
 
-### Multiplicity (PROPOSED. Approved by Alvaro Hachuel on 2026-12-08; PENDING HUGO'S APPROVAL before the Dec 11 lock)
+### Multiplicity (PROPOSED. Approved by Alvaro Hachuel on 2026-12-08; PENDING HUGO'S APPROVAL before the Sunday 13 December 2026 lock)
 
 Amendment 22. 8 December 2026.
 
@@ -49,4 +49,6 @@ OPEN (not resolved here): H13 and H18, as above.
 
 ## Amendments log
 
-22. 8 December 2026. Multiplicity, proposed. Approved by Alvaro Hachuel. Pending Hugo's approval before the 11 December 2026 lock. The text is in Shared rules. It does not change H11, H12, or H13.
+22. 8 December 2026. Multiplicity, proposed. Approved by Alvaro Hachuel. Pending Hugo's approval before the 13 December 2026 lock. The text is in Shared rules. It does not change H11, H12, or H13.
+
+23. 9 December 2026. Lock moved to Sun 13 Dec 2026, approved by Alvaro 2026-12-09, pending Hugo.
