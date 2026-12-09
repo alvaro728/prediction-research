@@ -1,0 +1,35 @@
+[Unit]
+Description=Prediction Research H13 partly-observed collector
+After=network-online.target pr-h1-recorder.service
+Wants=network-online.target
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+User=pr
+Group=pr
+WorkingDirectory=/opt/prediction-research
+Environment=PYTHONUNBUFFERED=1
+Environment=PYTHONDONTWRITEBYTECODE=1
+Environment=TZ=UTC
+Environment=PR_RATE_BUDGET=1
+Environment=PR_RATE_ROLE=h13
+EnvironmentFile=-/etc/prediction-research/h13.env
+ExecStart=/opt/prediction-research/.venv/bin/python -u -m collectors.h13
+Restart=always
+RestartSec=5
+TimeoutStopSec=30
+MemoryMax=300M
+MemorySwapMax=512M
+Nice=5
+OOMScoreAdjust=100
+UMask=0027
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=false
+ReadWritePaths=/var/lib/prediction-research
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+
+[Install]
+WantedBy=multi-user.target

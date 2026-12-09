@@ -1,0 +1,11 @@
+[Unit]
+Description=Run the 50 ms clock check every 5 minutes
+
+[Timer]
+OnBootSec=1min
+OnUnitActiveSec=5min
+AccuracySec=1s
+Persistent=true
+
+[Install]
+WantedBy=timers.target

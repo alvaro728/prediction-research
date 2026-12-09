@@ -1,0 +1,10 @@
+[Unit]
+Description=Daily collector backup at 00:45 UTC (after rotation)
+
+[Timer]
+OnCalendar=*-*-* 00:45:00
+Persistent=true
+AccuracySec=1min
+
+[Install]
+WantedBy=timers.target

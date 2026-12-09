@@ -11,8 +11,9 @@ with read/market-data permissions only.
 """
 from __future__ import annotations
 
-import os
 import logging
+import os
+import sys
 import time
 from typing import Any, Iterator
 
@@ -32,7 +33,26 @@ class KalshiError(RuntimeError):
         self.raw = raw
 
 
+def _shared_budget():
+    """The host budget, or None when this process is not part of it.
+
+    PR_RATE_BUDGET=1 is set by the collector units (and by the H1 wrapper).
+    Local research commands leave it unset and keep the per-client interval.
+    """
+    if os.environ.get("PR_RATE_BUDGET", "").lower() not in {"1", "true", "yes", "on"}:
+        return None
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    if root not in sys.path:
+        sys.path.insert(0, root)
+    from recorder_h1.limiter import acquire, report_429, report_error, report_ok
+    return acquire, report_429, report_ok, report_error
+
+
 class Kalshi:
+    # The H1 wrapper checks this. When it is set, Kalshi.get already takes a
+    # shared slot, and the wrapper must not space the same request again.
+    uses_shared_budget = True
+
     def __init__(
         self,
         base: str | None = None,
@@ -65,6 +85,9 @@ class Kalshi:
         self.response_received_at = None
         self.response_received_at_ns = None
         for attempt in range(self.max_attempts):
+            budget = _shared_budget()
+            if budget:
+                budget[0](os.environ.get("PR_RATE_ROLE", "other"))
             wait = self.min_interval - (time.monotonic() - self._last)
             if wait > 0:
                 time.sleep(wait)
@@ -76,6 +99,8 @@ class Kalshi:
                 r = self.s.get(url, params=params, headers=headers, timeout=self.timeout)
             except requests.RequestException as e:  # network blip
                 if attempt == self.max_attempts - 1:
+                    if budget:
+                        budget[3]()
                     reason = "timeout" if isinstance(e, requests.Timeout) else "network_error"
                     raise KalshiError(f"GET {path}: {type(e).__name__}", reason) from e
                 LOG.warning("GET %s: %s, retrying", path, type(e).__name__)
@@ -83,16 +108,29 @@ class Kalshi:
                 continue
             self.response_received_at_ns = time.time_ns()
             self.response_received_at = self.response_received_at_ns / 1_000_000_000
-            if (r.status_code == 429 or r.status_code >= 500) and attempt < self.max_attempts - 1:
-                LOG.warning("GET %s: HTTP %s, backing off", path, r.status_code)
-                time.sleep(min(30, 1.0 * 2**attempt))
-                continue
+            if r.status_code == 429 or r.status_code >= 500:
+                if budget and r.status_code == 429:
+                    cooldown = budget[1]()
+                    print(f"[limiter] 429 on {path}; global cooldown {cooldown:.0f}s", file=sys.stderr, flush=True)
+                    if attempt < self.max_attempts - 1:
+                        continue
+                elif attempt < self.max_attempts - 1:
+                    LOG.warning("GET %s: HTTP %s, backing off", path, r.status_code)
+                    time.sleep(min(30, 1.0 * 2**attempt))
+                    continue
             if r.status_code >= 400:
+                if budget and r.status_code != 429:
+                    budget[3]()
                 raise KalshiError(f"GET {path} -> HTTP {r.status_code}", f"http_{r.status_code}", r.content)
             try:
-                return r.json(parse_float=self.parse_float) if self.parse_float else r.json()
+                body = r.json(parse_float=self.parse_float) if self.parse_float else r.json()
             except ValueError as e:
+                if budget:
+                    budget[3]()
                 raise KalshiError(f"GET {path}: invalid JSON", "invalid_payload", r.content) from e
+            if budget:
+                budget[2]()
+            return body
         raise KalshiError(f"GET {path}: no request attempts")
 
     def paginate(self, path: str, key: str, max_pages: int | None = None, **params: Any) -> Iterator[dict]:

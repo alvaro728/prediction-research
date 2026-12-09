@@ -17,6 +17,9 @@ Ground rules from the plan, enforced in code: nothing here holds a key that can 
 | `research/` | Hypothesis database (`hypotheses.csv`), 40-row market survey (`market_survey.csv`), data inventory (`data_sources.md`), hypothesis audit (`hypothesis_audit.md`), market discovery (`market_discovery.md`) | 3, 4, 6 |
 | `data/` | Small committed samples only; raw data stays local (see `.gitignore`) | |
 | `tests/` | Fee table, book maths, H1 model, scanner checks | |
+| `recorder_h1/` | Host wrapper around the H1 REST recorder (shared rate limit, index series) | |
+| `collectors/` | H13 partly-observed collector and the host health report | |
+| `deploy/` | One-command Linux host bootstrap, systemd units, backups | |
 
 ## Setup
 
@@ -77,6 +80,10 @@ python3 -m scanner.scan watch --every 300 --out data   # repeat; follows each fl
 ```
 
 Snapshots land in `data/snapshots/<date>/` and flags in `data/flags/<date>.jsonl`. Flags are split into riskless (H4A all-NO, H5 nested ladders) and conditional (H4B all-YES, which only holds if the outcome set is truly exhaustive; check the rules before counting one). A GitHub Action (`.github/workflows/daily-scan.yml`) runs one pass a day and keeps the output as a build artifact.
+
+### Always-on collector host
+
+`deploy/bootstrap.sh` turns a fresh Ubuntu or Debian machine (arm64 or x86_64) into the host that runs the H1 recorder, the H13 collector, and, on demand, a 48-hour scanner watch. Steps, Oracle notes, and rollback are in `deploy/README.md`. Nothing in that path places orders.
 
 ### Bulk pulls for the notebooks
 
