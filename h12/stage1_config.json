@@ -1,0 +1,6 @@
+{
+ "block_trades": "exclude",
+ "bootstrap_population": "filled_events",
+ "fee_precision": null,
+ "week_basis": "event_date"
+}
