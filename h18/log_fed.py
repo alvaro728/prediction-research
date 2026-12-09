@@ -21,13 +21,29 @@ FedWatch source status (tested 2026-12-06):
     Kalshi rows are still written and FedWatch columns are left missing
     (never invented).
 
+Chain-continuity fix (2026-12-09, PRD-12): a meeting stays in the FedWatch
+chain until EFFR reflects its decision. Kalshi finalizes a meeting's markets at
+the announcement, so on meeting day the open-event list no longer contains it;
+seeding the next meeting from EFFR (still pre-decision) then folds the
+decision into the next meeting. Rule: a past meeting is kept while
+meeting_date >= EFFR effective_date (EFFR for date D is published D+1 and the
+new target takes effect D+1, so D itself is still pre-decision). Past meetings
+come from finalized/closed KXFEDDECISION events plus a known calendar. Only
+*open* markets are logged. Fallback seed: implied rate of the dropped meeting's
+month contract. The method is recorded per run in data/h18/fed_chain_log.csv
+and last_run.json (the main CSV schema is left untouched).
+
 Usage:
   cd /workspace/prediction-research
-  venv/bin/python h18/log_fed.py
+  venv/bin/python h18/log_fed.py             # normal run (appends)
+  venv/bin/python h18/log_fed.py --dry-run   # live data, appends nothing
 """
 from __future__ import annotations
 
+import argparse
 import calendar
+import csv
+import hashlib
 import json
 import logging
 import math
@@ -53,6 +69,18 @@ DATA_DIR = ROOT / "data" / "h18"
 CSV_PATH = DATA_DIR / "fed_log.csv"
 PARQUET_PATH = DATA_DIR / "fed_log.parquet"
 SUMMARY_PATH = DATA_DIR / "last_run.json"
+CHAIN_LOG_PATH = DATA_DIR / "fed_chain_log.csv"
+DRY_RUN_DIR = DATA_DIR / "dry_run"
+
+# FOMC announcement dates (ET calendar date), from Kalshi KXFEDDECISION
+# strike_date values fetched 2026-12-09 (settled 2026 events + open 2027 events).
+# Used only as a secondary source for meetings that Kalshi no longer lists as open.
+KNOWN_MEETING_CALENDAR = [
+    "2026-01-28", "2026-03-18", "2026-04-29", "2026-06-17", "2026-07-29",
+    "2026-09-16", "2026-10-28", "2026-12-09",
+    "2027-01-27", "2027-03-17", "2027-04-28", "2027-06-09", "2027-07-28",
+    "2027-09-15", "2027-10-27", "2027-12-08", "2028-01-26",
+]
 
 # CME 30-Day Fed Funds futures month codes.
 MONTH_CODE = {
@@ -340,19 +368,131 @@ def anchor_after(meet: date, next_meet: date | None, curve: dict[str, dict]) -> 
         y, m = next_month(y, m)
 
 
+def parse_iso_date(x: Any) -> date | None:
+    try:
+        return date.fromisoformat(str(x)[:10])
+    except (TypeError, ValueError):
+        return None
+
+
+def pull_past_meetings(client: Any, since: date) -> tuple[dict[date, str], str | None]:
+    """Finalized/closed KXFEDDECISION events with meeting date >= since.
+
+    Returns ({meeting_date: event_ticker}, error_or_None). Read-only; nothing
+    from these events is logged as a Kalshi row.
+    """
+    out: dict[date, str] = {}
+    err = None
+    for status in ("closed", "settled"):
+        try:
+            for ev in iter_events(client, status=status, series_ticker=SERIES):
+                md = meeting_date_from_event(ev)
+                if md and md >= since:
+                    out[md] = ev.get("event_ticker")
+        except Exception as e:  # network / API: fall back to the calendar
+            err = f"{type(e).__name__}"
+            log.warning("past-meeting fetch (%s) failed: %s", status, err)
+    return out, err
+
+
+def carried_meetings(
+    open_meetings: list[date],
+    past: dict[date, str],
+    effr_effective: date | None,
+    today: date,
+) -> tuple[list[date], dict[date, str]]:
+    """Past meetings that must stay in the chain because EFFR hasn't absorbed them.
+
+    Keep meeting M if M >= EFFR effective_date (and M is not already open and is
+    before the first open meeting). Sources: Kalshi finalized/closed events
+    (`past`) and KNOWN_MEETING_CALENDAR. Calendar dates in the future are ignored.
+    """
+    if effr_effective is None or not open_meetings:
+        return [], {}
+    first_open = min(open_meetings)
+    cand: dict[date, str] = {}
+    for d_ in KNOWN_MEETING_CALENDAR:
+        md = parse_iso_date(d_)
+        if md:
+            cand[md] = "calendar"
+    for md, ev in past.items():
+        cand[md] = f"kalshi:{ev}"
+    keep = {
+        md: src for md, src in cand.items()
+        if md >= effr_effective and md < first_open and md <= today and md not in open_meetings
+    }
+    return sorted(keep), keep
+
+
+def contract_seed(
+    dropped: date,
+    next_meet: date | None,
+    curve: dict[str, dict],
+    s_start: float,
+) -> tuple[float, str] | None:
+    """Fallback seed: post-meeting rate implied by the dropped meeting's contracts.
+
+    Same anchor logic as compute_fedwatch: prefer a quoted no-meeting-month
+    contract after the meeting; else invert the meeting-month contract when
+    enough post-change days remain; else use the month contract's average rate.
+    """
+    anchor = anchor_after(dropped, next_meet, curve)
+    if anchor:
+        got: tuple[float, str] | None = (anchor["implied_avg_rate"], anchor["symbol"])
+    else:
+        sym = zq_symbol(dropped.year, dropped.month)
+        c = curve.get(sym)
+        if not c:
+            return None
+        n, m_days, d = month_day_counts(dropped)
+        a = c["implied_avg_rate"]
+        got = ((d * a - n * s_start) / m_days, sym) if m_days >= 7 else (a, sym)
+    # Sanity: a seed more than 1.00pp from the pre-decision EFFR is not credible.
+    if abs(got[0] - s_start) > 1.0:
+        return None
+    return got
+
+
+def compute_chain(
+    open_meetings: list[date],
+    carried: list[date],
+    curve: dict[str, dict],
+    effr: float,
+    target_low: float,
+    target_high: float,
+) -> tuple[dict[date, dict], str, list[date]]:
+    """Run compute_fedwatch with the carry-over rule. Returns (results, seed_method, chain)."""
+    if not carried:
+        chain = list(open_meetings)
+        return compute_fedwatch(chain, curve, effr, target_low, target_high), "effr", chain
+    chain = list(carried) + list(open_meetings)
+    res = compute_fedwatch(chain, curve, effr, target_low, target_high)
+    if all(res.get(c_, {}).get("ok") for c_ in carried):
+        return res, "carried_meeting:" + "+".join(c_.isoformat() for c_ in carried), chain
+    # Fallback: seed from the last dropped meeting's contract(s).
+    seed = contract_seed(carried[-1], min(open_meetings), curve, effr)
+    if seed is None:
+        return {}, "unseeded", chain
+    chain = list(open_meetings)
+    res = compute_fedwatch(chain, curve, effr, target_low, target_high, seed=seed[0])
+    return res, f"contract_seed:{seed[1]}", chain
+
+
 def compute_fedwatch(
     meetings: list[date],
     curve: dict[str, dict],
     effr: float,
     target_low: float,
     target_high: float,
+    seed: float | None = None,
 ) -> dict[date, dict]:
     """Bootstrap implied *per-meeting action* probabilities (FedWatch method).
 
     For a meeting month with average implied rate A = 100 - ZQ price:
         A = (N * S + M * E) / D
         x = (E - S) / 0.25
-    S for the first meeting is the latest official EFFR; after that, S is the
+    S for the first meeting in the chain is the latest official EFFR (or `seed`,
+    the fallback contract-implied post-rate of a dropped meeting); after that, S is the
     previous meeting's post-rate E (continuity). When a no-meeting month sits
     between two meetings, its implied rate is used as E (anchor). Otherwise E
     is inverted from the meeting-month contract, but only when M is large
@@ -365,7 +505,7 @@ def compute_fedwatch(
         log.warning("target range width is %.3f, not 0.25; step grid may be off", width)
 
     results: dict[date, dict] = {}
-    s = effr
+    s = effr if seed is None else seed
     cum = {0: 1.0}
 
     for meet in meetings:
@@ -670,7 +810,42 @@ def official_api_available(session: requests.Session) -> str:
         return f"error:{type(e).__name__}"
 
 
-def main() -> int:
+def sha256_file(path: Path) -> str:
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+CHAIN_LOG_COLUMNS = [
+    "run_ts_et", "fedwatch_chain_seed", "fedwatch_chain_meetings",
+    "carried_meetings", "carried_sources", "past_fetch_error",
+    "effr", "effr_effective_date", "first_open_meeting", "first_open_s_pre",
+]
+
+
+def append_chain_log(row: dict) -> None:
+    """Sidecar so fed_log.csv keeps its schema (old rows are never rewritten)."""
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
+    new = not CHAIN_LOG_PATH.exists()
+    with open(CHAIN_LOG_PATH, "a", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=CHAIN_LOG_COLUMNS)
+        if new:
+            w.writeheader()
+        w.writerow({k: row.get(k) for k in CHAIN_LOG_COLUMNS})
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument(
+        "--dry-run", action="store_true",
+        help="fetch live data and run the full computation but append nothing to "
+             "fed_log.csv/parquet, last_run.json or the chain sidecar; writes "
+             "data/h18/dry_run/ files and prints counts only (no probabilities)",
+    )
+    args = ap.parse_args(argv)
+    dry_run = bool(args.dry_run)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     run_utc = datetime.now(tz=UTC)
     run_et = run_utc.astimezone(ET)
@@ -713,10 +888,20 @@ def main() -> int:
         fw_status["detail"] = f"NY Fed EFFR fetch failed: {type(e).__name__}: {e}"
         log.warning(fw_status["detail"])
 
+    # Chain continuity: keep past meetings that EFFR does not yet reflect.
+    carried: list[date] = []
+    carried_src: dict[date, str] = {}
+    past_err = None
+    effr_eff = parse_iso_date(nyfed["effective_date"]) if nyfed else None
+    if effr_eff is not None and meetings:
+        past, past_err = pull_past_meetings(client, effr_eff)
+        carried, carried_src = carried_meetings(meetings, past, effr_eff, run_et.date())
+    chain_meetings = list(carried) + list(meetings)
+
     curve: dict[str, dict] = {}
-    if meetings:
+    if chain_meetings:
         try:
-            curve = fetch_zq_curve(session, meetings[0], meetings[-1])
+            curve = fetch_zq_curve(session, chain_meetings[0], chain_meetings[-1])
             fw_status["zq_quotes"] = len(curve)
         except Exception as e:
             fw_status["detail"] = (
@@ -724,9 +909,11 @@ def main() -> int:
             ).strip()
             log.warning(fw_status["detail"])
 
+    seed_method = "effr"
     if nyfed and curve:
-        fw_by_meeting = compute_fedwatch(
+        fw_by_meeting, seed_method, chain_meetings = compute_chain(
             meetings,
+            carried,
             curve,
             nyfed["effr"],
             nyfed["target_low"],
@@ -737,7 +924,7 @@ def main() -> int:
             quote_times = [c.get("quote_ts_utc") for c in curve.values() if c.get("quote_ts_utc")]
             as_of = max(quote_times).isoformat() if quote_times else None
             fw_status.update({
-                "status": "derived_ok" if n_ok == len(meetings) else "derived_partial",
+                "status": "derived_ok" if n_ok == len(chain_meetings) else "derived_partial",
                 "source": (
                     "derived_from_zq_yahoo_and_nyfed_effr "
                     "(CME FedWatch methodology; NOT official FedWatch Tool/API)"
@@ -745,18 +932,24 @@ def main() -> int:
                 "detail": (
                     "Official CME FedWatch API requires a paid OAuth token; "
                     "cmegroup.com is blocked for scraping from this host. "
-                    f"Computed {n_ok}/{len(meetings)} meetings from Yahoo ZQ.CBT "
+                    f"Computed {n_ok}/{len(chain_meetings)} meetings from Yahoo ZQ.CBT "
                     "delayed quotes and NY Fed EFFR/target."
                 ),
                 "zq_as_of_utc": as_of,
                 "meetings_computed": n_ok,
-                "meetings_requested": len(meetings),
+                "meetings_requested": len(chain_meetings),
+                "chain_seed": seed_method,
             })
         else:
             fw_status.update({
                 "status": "missing",
                 "source": "placeholder",
-                "detail": "ZQ quotes and EFFR were fetched but no meeting could be computed.",
+                "detail": (
+                    "ZQ quotes and EFFR were fetched but no meeting could be computed"
+                    + ("; chain seed unavailable (carried meeting unusable and no contract seed)"
+                       if seed_method == "unseeded" else "")
+                    + "."
+                ),
             })
     else:
         if not fw_status.get("detail"):
@@ -837,14 +1030,49 @@ def main() -> int:
         out_rows.append(row)
 
     df = pd.DataFrame(out_rows)
-    append_frame(df)
+    first_open = min(meetings) if meetings else None
+    first_open_s = (fw_by_meeting.get(first_open) or {}).get("s_pre") if first_open else None
+    chain_info = {
+        "run_ts_et": run_et.isoformat(),
+        "fedwatch_chain_seed": seed_method,
+        "fedwatch_chain_meetings": ";".join(m.isoformat() for m in chain_meetings),
+        "carried_meetings": ";".join(m.isoformat() for m in carried),
+        "carried_sources": ";".join(f"{m.isoformat()}={carried_src[m]}" for m in carried),
+        "past_fetch_error": past_err,
+        "effr": fw_status.get("effr"),
+        "effr_effective_date": fw_status.get("effr_effective_date"),
+        "first_open_meeting": first_open.isoformat() if first_open else None,
+        "first_open_s_pre": first_open_s,
+    }
     summary = summarize(df, fw_status, client_name, run_utc, run_et)
+    summary["chain"] = chain_info
+    if dry_run:
+        DRY_RUN_DIR.mkdir(parents=True, exist_ok=True)
+        stamp = run_et.strftime("%Y%m%dT%H%M%S")
+        out_csv = DRY_RUN_DIR / f"dry_rows_{stamp}.csv"
+        out_json = DRY_RUN_DIR / f"dry_summary_{stamp}.json"
+        df.to_csv(out_csv, index=False)
+        out_json.write_text(json.dumps(summary, indent=2, default=str) + "\n")
+        print(f"H18 DRY RUN {run_et.isoformat()} (nothing appended to fed_log.csv/parquet/last_run.json/sidecar)")
+        print(f"events={int(df['event_ticker'].nunique())} markets={len(df)} "
+              f"open_meetings={len(meetings)} carried_meetings={len(carried)} "
+              f"chain_meetings={len(chain_meetings)} fedwatch_status={fw_status.get('status')}")
+        print(f"seed_method={seed_method} first_open_meeting={chain_info['first_open_meeting']} "
+              f"first_open_s_pre={first_open_s} effr={chain_info['effr']} "
+              f"effr_effective_date={chain_info['effr_effective_date']}")
+        print(f"carried={chain_info['carried_sources'] or 'none'} past_fetch_error={past_err}")
+        print(f"output {out_csv} sha256={sha256_file(out_csv)}")
+        print(f"output {out_json} sha256={sha256_file(out_json)}")
+        return 0
+    append_frame(df)
+    append_chain_log(chain_info)
     DATA_DIR.mkdir(parents=True, exist_ok=True)
     SUMMARY_PATH.write_text(json.dumps(summary, indent=2, default=str) + "\n")
     print_summary(summary)
+    print(f"Chain: seed={seed_method} meetings={chain_info['fedwatch_chain_meetings']}")
     print(f"Summary JSON: {SUMMARY_PATH}")
     return 0
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    raise SystemExit(main(sys.argv[1:]))
