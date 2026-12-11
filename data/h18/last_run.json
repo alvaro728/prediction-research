@@ -1,6 +1,6 @@
 {
-  "run_ts_utc": "2026-12-10T10:24:05.700718+00:00",
-  "run_ts_et": "2026-12-10T05:24:05.700718-05:00",
+  "run_ts_utc": "2026-12-11T11:34:54.922562+00:00",
+  "run_ts_et": "2026-12-11T06:34:54.922562-05:00",
   "client": "prlib.kalshi.Kalshi",
   "n_events": 9,
   "n_markets": 45,
@@ -9,13 +9,13 @@
     "source": "derived_from_zq_yahoo_and_nyfed_effr (CME FedWatch methodology; NOT official FedWatch Tool/API)",
     "detail": "Official CME FedWatch API requires a paid OAuth token; cmegroup.com is blocked for scraping from this host. Computed 9/9 meetings from Yahoo ZQ.CBT delayed quotes and NY Fed EFFR/target.",
     "effr": 3.89,
-    "effr_effective_date": "2026-12-08",
+    "effr_effective_date": "2026-12-09",
     "target_low": 3.75,
     "target_high": 4.0,
     "zq_quotes": 14,
     "official_api": "not_configured",
     "nyfed_source": "NY Fed Markets Data (productCode=50, eventCodes=500, EFFR)",
-    "zq_as_of_utc": "2026-12-10T10:13:23+00:00",
+    "zq_as_of_utc": "2026-12-11T11:24:37+00:00",
     "meetings_computed": 9,
     "meetings_requested": 9
   },
@@ -24,7 +24,7 @@
       "meeting_date": "2027-01-27",
       "event_ticker": "KXFEDDECISION-27JAN",
       "zq_contract": "ZQF27.CBT",
-      "zq_price": 95.84,
+      "zq_price": 95.835,
       "fedwatch_ok": true,
       "outcomes": [
         {
@@ -34,8 +34,8 @@
           "kalshi_ask": 0.01,
           "kalshi_last": 0.01,
           "kalshi_mid": 0.005,
-          "kalshi_volume": 107287.27,
-          "kalshi_oi": 91637.36,
+          "kalshi_volume": 115798.95,
+          "kalshi_oi": 100149.03,
           "fedwatch_prob": 0.0,
           "diff_mid": 0.005
         },
@@ -46,46 +46,46 @@
           "kalshi_ask": 0.01,
           "kalshi_last": 0.01,
           "kalshi_mid": 0.005,
-          "kalshi_volume": 197134.18,
-          "kalshi_oi": 159902.75,
+          "kalshi_volume": 215546.99,
+          "kalshi_oi": 178315.05,
           "fedwatch_prob": 0.0,
           "diff_mid": 0.005
         },
         {
           "outcome": "Hold",
           "ticker": "KXFEDDECISION-27JAN-H0",
-          "kalshi_bid": 0.3,
-          "kalshi_ask": 0.31,
-          "kalshi_last": 0.31,
-          "kalshi_mid": 0.305,
-          "kalshi_volume": 386122.81,
-          "kalshi_oi": 234305.37,
+          "kalshi_bid": 0.33,
+          "kalshi_ask": 0.34,
+          "kalshi_last": 0.34,
+          "kalshi_mid": 0.335,
+          "kalshi_volume": 517106.61,
+          "kalshi_oi": 316150.2,
           "fedwatch_prob": 0.0,
-          "diff_mid": 0.305
+          "diff_mid": 0.335
         },
         {
           "outcome": "Hike 25bps",
           "ticker": "KXFEDDECISION-27JAN-H25",
-          "kalshi_bid": 0.66,
-          "kalshi_ask": 0.67,
-          "kalshi_last": 0.67,
-          "kalshi_mid": 0.665,
-          "kalshi_volume": 678408.39,
-          "kalshi_oi": 347664.76,
-          "fedwatch_prob": 0.26,
-          "diff_mid": 0.405
+          "kalshi_bid": 0.64,
+          "kalshi_ask": 0.65,
+          "kalshi_last": 0.65,
+          "kalshi_mid": 0.645,
+          "kalshi_volume": 822422.36,
+          "kalshi_oi": 453211.63,
+          "fedwatch_prob": 0.28,
+          "diff_mid": 0.365
         },
         {
           "outcome": "Hike >25bps",
           "ticker": "KXFEDDECISION-27JAN-H26",
           "kalshi_bid": 0.02,
           "kalshi_ask": 0.03,
-          "kalshi_last": 0.02,
+          "kalshi_last": 0.03,
           "kalshi_mid": 0.025,
-          "kalshi_volume": 158122.2,
-          "kalshi_oi": 130369.58,
-          "fedwatch_prob": 0.74,
-          "diff_mid": -0.715
+          "kalshi_volume": 248376.74,
+          "kalshi_oi": 218906.59,
+          "fedwatch_prob": 0.72,
+          "diff_mid": -0.695
         }
       ]
     },
@@ -93,7 +93,7 @@
       "meeting_date": "2027-03-17",
       "event_ticker": "KXFEDDECISION-27MAR",
       "zq_contract": "ZQH27.CBT",
-      "zq_price": 95.59,
+      "zq_price": 95.61,
       "fedwatch_ok": true,
       "outcomes": [
         {
@@ -103,8 +103,8 @@
           "kalshi_ask": 0.02,
           "kalshi_last": 0.02,
           "kalshi_mid": 0.01,
-          "kalshi_volume": 13318.5,
-          "kalshi_oi": 9123.66,
+          "kalshi_volume": 14927.5,
+          "kalshi_oi": 10540.67,
           "fedwatch_prob": 0.0,
           "diff_mid": 0.01
         },
@@ -112,13 +112,13 @@
           "outcome": "Cut 25bps",
           "ticker": "KXFEDDECISION-27MAR-C25",
           "kalshi_bid": 0.04,
-          "kalshi_ask": 0.05,
-          "kalshi_last": 0.04,
-          "kalshi_mid": 0.045,
-          "kalshi_volume": 23663.36,
-          "kalshi_oi": 15384.42,
+          "kalshi_ask": 0.06,
+          "kalshi_last": 0.06,
+          "kalshi_mid": 0.05,
+          "kalshi_volume": 31602.98,
+          "kalshi_oi": 22403.7,
           "fedwatch_prob": 0.0,
-          "diff_mid": 0.045
+          "diff_mid": 0.05
         },
         {
           "outcome": "Hold",
@@ -127,22 +127,22 @@
           "kalshi_ask": 0.34,
           "kalshi_last": 0.34,
           "kalshi_mid": 0.335,
-          "kalshi_volume": 45378.91,
-          "kalshi_oi": 28108.72,
-          "fedwatch_prob": 0.247143,
-          "diff_mid": 0.087857
+          "kalshi_volume": 47035.76,
+          "kalshi_oi": 29449.38,
+          "fedwatch_prob": 0.38,
+          "diff_mid": -0.045
         },
         {
           "outcome": "Hike 25bps",
           "ticker": "KXFEDDECISION-27MAR-H25",
-          "kalshi_bid": 0.63,
-          "kalshi_ask": 0.64,
-          "kalshi_last": 0.64,
-          "kalshi_mid": 0.635,
-          "kalshi_volume": 78233.72,
-          "kalshi_oi": 53631.61,
-          "fedwatch_prob": 0.752857,
-          "diff_mid": -0.117857
+          "kalshi_bid": 0.6,
+          "kalshi_ask": 0.62,
+          "kalshi_last": 0.61,
+          "kalshi_mid": 0.61,
+          "kalshi_volume": 86011.97,
+          "kalshi_oi": 56778.89,
+          "fedwatch_prob": 0.62,
+          "diff_mid": -0.01
         },
         {
           "outcome": "Hike >25bps",
@@ -151,8 +151,8 @@
           "kalshi_ask": 0.02,
           "kalshi_last": 0.01,
           "kalshi_mid": 0.015,
-          "kalshi_volume": 19842.36,
-          "kalshi_oi": 12689.09,
+          "kalshi_volume": 20007.36,
+          "kalshi_oi": 12854.09,
           "fedwatch_prob": 0.0,
           "diff_mid": 0.015
         }
@@ -162,68 +162,68 @@
       "meeting_date": "2027-04-28",
       "event_ticker": "KXFEDDECISION-27APR",
       "zq_contract": "ZQJ27.CBT",
-      "zq_price": 95.49,
+      "zq_price": 95.515,
       "fedwatch_ok": true,
       "outcomes": [
         {
           "outcome": "Cut >25bps",
           "ticker": "KXFEDDECISION-27APR-C26",
           "kalshi_bid": 0.02,
-          "kalshi_ask": 0.04,
-          "kalshi_last": 0.04,
-          "kalshi_mid": 0.03,
-          "kalshi_volume": 8498.44,
-          "kalshi_oi": 4959.76,
+          "kalshi_ask": 0.03,
+          "kalshi_last": 0.02,
+          "kalshi_mid": 0.025,
+          "kalshi_volume": 8640.51,
+          "kalshi_oi": 5100.23,
           "fedwatch_prob": 0.0,
-          "diff_mid": 0.03
+          "diff_mid": 0.025
         },
         {
           "outcome": "Cut 25bps",
           "ticker": "KXFEDDECISION-27APR-C25",
           "kalshi_bid": 0.1,
           "kalshi_ask": 0.11,
-          "kalshi_last": 0.09,
+          "kalshi_last": 0.11,
           "kalshi_mid": 0.105,
-          "kalshi_volume": 98214.13,
-          "kalshi_oi": 78743.41,
+          "kalshi_volume": 98339.14,
+          "kalshi_oi": 78745.41,
           "fedwatch_prob": 0.0,
           "diff_mid": 0.105
         },
         {
           "outcome": "Hold",
           "ticker": "KXFEDDECISION-27APR-H0",
-          "kalshi_bid": 0.61,
-          "kalshi_ask": 0.62,
-          "kalshi_last": 0.62,
-          "kalshi_mid": 0.615,
-          "kalshi_volume": 97988.09,
-          "kalshi_oi": 61460.37,
-          "fedwatch_prob": 0.692857,
-          "diff_mid": -0.077857
+          "kalshi_bid": 0.62,
+          "kalshi_ask": 0.63,
+          "kalshi_last": 0.63,
+          "kalshi_mid": 0.625,
+          "kalshi_volume": 97989.87,
+          "kalshi_oi": 61461.13,
+          "fedwatch_prob": 0.64,
+          "diff_mid": -0.015
         },
         {
           "outcome": "Hike 25bps",
           "ticker": "KXFEDDECISION-27APR-H25",
-          "kalshi_bid": 0.2,
-          "kalshi_ask": 0.22,
+          "kalshi_bid": 0.18,
+          "kalshi_ask": 0.19,
           "kalshi_last": 0.19,
-          "kalshi_mid": 0.21,
-          "kalshi_volume": 142769.2,
-          "kalshi_oi": 121376.97,
-          "fedwatch_prob": 0.307143,
-          "diff_mid": -0.097143
+          "kalshi_mid": 0.185,
+          "kalshi_volume": 142833.25,
+          "kalshi_oi": 121417.95,
+          "fedwatch_prob": 0.36,
+          "diff_mid": -0.175
         },
         {
           "outcome": "Hike >25bps",
           "ticker": "KXFEDDECISION-27APR-H26",
-          "kalshi_bid": 0.02,
-          "kalshi_ask": 0.03,
-          "kalshi_last": 0.02,
-          "kalshi_mid": 0.025,
-          "kalshi_volume": 24979.22,
-          "kalshi_oi": 1874.69,
+          "kalshi_bid": 0.01,
+          "kalshi_ask": 0.02,
+          "kalshi_last": 0.01,
+          "kalshi_mid": 0.015,
+          "kalshi_volume": 25054.56,
+          "kalshi_oi": 1927.69,
           "fedwatch_prob": 0.0,
-          "diff_mid": 0.025
+          "diff_mid": 0.015
         }
       ]
     },
@@ -231,68 +231,68 @@
       "meeting_date": "2027-06-09",
       "event_ticker": "KXFEDDECISION-27JUN",
       "zq_contract": "ZQM27.CBT",
-      "zq_price": 95.34,
+      "zq_price": 95.375,
       "fedwatch_ok": true,
       "outcomes": [
         {
           "outcome": "Cut >25bps",
           "ticker": "KXFEDDECISION-27JUN-C26",
-          "kalshi_bid": 0.03,
-          "kalshi_ask": 0.04,
+          "kalshi_bid": 0.02,
+          "kalshi_ask": 0.03,
           "kalshi_last": 0.03,
-          "kalshi_mid": 0.035,
+          "kalshi_mid": 0.025,
           "kalshi_volume": 23240.76,
           "kalshi_oi": 1879.25,
           "fedwatch_prob": 0.0,
-          "diff_mid": 0.035
+          "diff_mid": 0.025
         },
         {
           "outcome": "Cut 25bps",
           "ticker": "KXFEDDECISION-27JUN-C25",
-          "kalshi_bid": 0.13,
-          "kalshi_ask": 0.14,
-          "kalshi_last": 0.13,
-          "kalshi_mid": 0.135,
-          "kalshi_volume": 21366.08,
-          "kalshi_oi": 16157.11,
+          "kalshi_bid": 0.09,
+          "kalshi_ask": 0.1,
+          "kalshi_last": 0.1,
+          "kalshi_mid": 0.095,
+          "kalshi_volume": 21501.08,
+          "kalshi_oi": 16222.11,
           "fedwatch_prob": 0.0,
-          "diff_mid": 0.135
+          "diff_mid": 0.095
         },
         {
           "outcome": "Hold",
           "ticker": "KXFEDDECISION-27JUN-H0",
-          "kalshi_bid": 0.56,
+          "kalshi_bid": 0.57,
           "kalshi_ask": 0.58,
-          "kalshi_last": 0.61,
-          "kalshi_mid": 0.57,
-          "kalshi_volume": 6556.22,
-          "kalshi_oi": 4482.61,
-          "fedwatch_prob": 0.6,
-          "diff_mid": -0.03
+          "kalshi_last": 0.58,
+          "kalshi_mid": 0.575,
+          "kalshi_volume": 6793.06,
+          "kalshi_oi": 4571.07,
+          "fedwatch_prob": 0.657143,
+          "diff_mid": -0.082143
         },
         {
           "outcome": "Hike 25bps",
           "ticker": "KXFEDDECISION-27JUN-H25",
-          "kalshi_bid": 0.24,
-          "kalshi_ask": 0.28,
+          "kalshi_bid": 0.23,
+          "kalshi_ask": 0.24,
           "kalshi_last": 0.24,
-          "kalshi_mid": 0.26,
-          "kalshi_volume": 5437.93,
+          "kalshi_mid": 0.235,
+          "kalshi_volume": 5449.98,
           "kalshi_oi": 3463.86,
-          "fedwatch_prob": 0.4,
-          "diff_mid": -0.14
+          "fedwatch_prob": 0.342857,
+          "diff_mid": -0.107857
         },
         {
           "outcome": "Hike >25bps",
           "ticker": "KXFEDDECISION-27JUN-H26",
-          "kalshi_bid": 0.0,
+          "kalshi_bid": 0.01,
           "kalshi_ask": 0.02,
           "kalshi_last": 0.02,
-          "kalshi_mid": 0.01,
-          "kalshi_volume": 1940.14,
-          "kalshi_oi": 1037.03,
+          "kalshi_mid": 0.015,
+          "kalshi_volume": 2078.14,
+          "kalshi_oi": 1175.03,
           "fedwatch_prob": 0.0,
-          "diff_mid": 0.01
+          "diff_mid": 0.015
         }
       ]
     },
@@ -300,56 +300,56 @@
       "meeting_date": "2027-07-28",
       "event_ticker": "KXFEDDECISION-27JUL",
       "zq_contract": "ZQN27.CBT",
-      "zq_price": 95.305,
+      "zq_price": 95.345,
       "fedwatch_ok": true,
       "outcomes": [
         {
           "outcome": "Cut >25bps",
           "ticker": "KXFEDDECISION-27JUL-C26",
-          "kalshi_bid": 0.03,
+          "kalshi_bid": 0.0,
           "kalshi_ask": 0.04,
           "kalshi_last": 0.03,
-          "kalshi_mid": 0.035,
+          "kalshi_mid": 0.02,
           "kalshi_volume": 34622.25,
           "kalshi_oi": 3085.11,
           "fedwatch_prob": 0.0,
-          "diff_mid": 0.035
+          "diff_mid": 0.02
         },
         {
           "outcome": "Cut 25bps",
           "ticker": "KXFEDDECISION-27JUL-C25",
-          "kalshi_bid": 0.1,
+          "kalshi_bid": 0.08,
           "kalshi_ask": 0.14,
           "kalshi_last": 0.11,
-          "kalshi_mid": 0.12,
+          "kalshi_mid": 0.11,
           "kalshi_volume": 29614.28,
           "kalshi_oi": 10387.82,
           "fedwatch_prob": 0.0,
-          "diff_mid": 0.12
+          "diff_mid": 0.11
         },
         {
           "outcome": "Hold",
           "ticker": "KXFEDDECISION-27JUL-H0",
-          "kalshi_bid": 0.8,
+          "kalshi_bid": 0.81,
           "kalshi_ask": 0.82,
           "kalshi_last": 0.8,
-          "kalshi_mid": 0.81,
+          "kalshi_mid": 0.815,
           "kalshi_volume": 118346.64,
           "kalshi_oi": 80385.82,
-          "fedwatch_prob": 0.9,
-          "diff_mid": -0.09
+          "fedwatch_prob": 0.902857,
+          "diff_mid": -0.087857
         },
         {
           "outcome": "Hike 25bps",
           "ticker": "KXFEDDECISION-27JUL-H25",
-          "kalshi_bid": 0.05,
-          "kalshi_ask": 0.06,
+          "kalshi_bid": 0.04,
+          "kalshi_ask": 0.05,
           "kalshi_last": 0.08,
-          "kalshi_mid": 0.055,
+          "kalshi_mid": 0.045,
           "kalshi_volume": 36843.54,
           "kalshi_oi": 14554.08,
-          "fedwatch_prob": 0.1,
-          "diff_mid": -0.045
+          "fedwatch_prob": 0.097143,
+          "diff_mid": -0.052143
         },
         {
           "outcome": "Hike >25bps",
@@ -369,56 +369,56 @@
       "meeting_date": "2027-09-15",
       "event_ticker": "KXFEDDECISION-27SEP",
       "zq_contract": "ZQU27.CBT",
-      "zq_price": 95.28,
+      "zq_price": 95.33,
       "fedwatch_ok": true,
       "outcomes": [
         {
           "outcome": "Cut >25bps",
           "ticker": "KXFEDDECISION-27SEP-C26",
-          "kalshi_bid": 0.05,
-          "kalshi_ask": 0.06,
+          "kalshi_bid": 0.0,
+          "kalshi_ask": 0.05,
           "kalshi_last": 0.05,
-          "kalshi_mid": 0.055,
+          "kalshi_mid": 0.025,
           "kalshi_volume": 16279.87,
           "kalshi_oi": 1236.01,
           "fedwatch_prob": 0.0,
-          "diff_mid": 0.055
+          "diff_mid": 0.025
         },
         {
           "outcome": "Cut 25bps",
           "ticker": "KXFEDDECISION-27SEP-C25",
-          "kalshi_bid": 0.13,
-          "kalshi_ask": 0.15,
+          "kalshi_bid": 0.06,
+          "kalshi_ask": 0.13,
           "kalshi_last": 0.12,
-          "kalshi_mid": 0.14,
+          "kalshi_mid": 0.095,
           "kalshi_volume": 7295.58,
           "kalshi_oi": 3199.49,
-          "fedwatch_prob": 0.0,
-          "diff_mid": 0.14
+          "fedwatch_prob": 0.04,
+          "diff_mid": 0.055
         },
         {
           "outcome": "Hold",
           "ticker": "KXFEDDECISION-27SEP-H0",
-          "kalshi_bid": 0.8,
-          "kalshi_ask": 0.81,
+          "kalshi_bid": 0.81,
+          "kalshi_ask": 0.82,
           "kalshi_last": 0.8,
-          "kalshi_mid": 0.805,
+          "kalshi_mid": 0.815,
           "kalshi_volume": 43843.67,
           "kalshi_oi": 40955.93,
           "fedwatch_prob": 0.96,
-          "diff_mid": -0.155
+          "diff_mid": -0.145
         },
         {
           "outcome": "Hike 25bps",
           "ticker": "KXFEDDECISION-27SEP-H25",
           "kalshi_bid": 0.03,
-          "kalshi_ask": 0.05,
+          "kalshi_ask": 0.04,
           "kalshi_last": 0.06,
-          "kalshi_mid": 0.04,
+          "kalshi_mid": 0.035,
           "kalshi_volume": 2528.94,
           "kalshi_oi": 1885.11,
-          "fedwatch_prob": 0.04,
-          "diff_mid": 0.0
+          "fedwatch_prob": 0.0,
+          "diff_mid": 0.035
         },
         {
           "outcome": "Hike >25bps",
@@ -438,7 +438,7 @@
       "meeting_date": "2027-10-27",
       "event_ticker": "KXFEDDECISION-27OCT",
       "zq_contract": "ZQV27.CBT",
-      "zq_price": 95.28,
+      "zq_price": 95.33,
       "fedwatch_ok": true,
       "outcomes": [
         {
@@ -448,34 +448,34 @@
           "kalshi_ask": 0.02,
           "kalshi_last": 0.01,
           "kalshi_mid": 0.015,
-          "kalshi_volume": 106572.04,
-          "kalshi_oi": 54511.18,
+          "kalshi_volume": 108665.17,
+          "kalshi_oi": 56604.31,
           "fedwatch_prob": 0.0,
           "diff_mid": 0.015
         },
         {
           "outcome": "Cut 25bps",
           "ticker": "KXFEDDECISION-27OCT-C25",
-          "kalshi_bid": 0.07,
+          "kalshi_bid": 0.05,
           "kalshi_ask": 0.08,
           "kalshi_last": 0.08,
-          "kalshi_mid": 0.075,
-          "kalshi_volume": 107833.45,
-          "kalshi_oi": 21648.88,
+          "kalshi_mid": 0.065,
+          "kalshi_volume": 112203.62,
+          "kalshi_oi": 25749.56,
           "fedwatch_prob": 0.14,
-          "diff_mid": -0.065
+          "diff_mid": -0.075
         },
         {
           "outcome": "Hold",
           "ticker": "KXFEDDECISION-27OCT-H0",
-          "kalshi_bid": 0.92,
-          "kalshi_ask": 0.93,
+          "kalshi_bid": 0.93,
+          "kalshi_ask": 0.94,
           "kalshi_last": 0.92,
-          "kalshi_mid": 0.925,
-          "kalshi_volume": 74624.36,
-          "kalshi_oi": 46565.96,
+          "kalshi_mid": 0.935,
+          "kalshi_volume": 89745.94,
+          "kalshi_oi": 58452.62,
           "fedwatch_prob": 0.86,
-          "diff_mid": 0.065
+          "diff_mid": 0.075
         },
         {
           "outcome": "Hike 25bps",
@@ -507,68 +507,68 @@
       "meeting_date": "2027-12-08",
       "event_ticker": "KXFEDDECISION-27DEC",
       "zq_contract": "ZQZ27.CBT",
-      "zq_price": 95.35,
+      "zq_price": 95.415,
       "fedwatch_ok": true,
       "outcomes": [
         {
           "outcome": "Cut >25bps",
           "ticker": "KXFEDDECISION-27DEC-C26",
-          "kalshi_bid": 0.01,
+          "kalshi_bid": 0.0,
           "kalshi_ask": 0.02,
-          "kalshi_last": 0.01,
-          "kalshi_mid": 0.015,
-          "kalshi_volume": 19222.22,
-          "kalshi_oi": 8541.35,
+          "kalshi_last": 0.02,
+          "kalshi_mid": 0.01,
+          "kalshi_volume": 20344.23,
+          "kalshi_oi": 9643.36,
           "fedwatch_prob": 0.0,
-          "diff_mid": 0.015
+          "diff_mid": 0.01
         },
         {
           "outcome": "Cut 25bps",
           "ticker": "KXFEDDECISION-27DEC-C25",
           "kalshi_bid": 0.07,
-          "kalshi_ask": 0.08,
-          "kalshi_last": 0.08,
-          "kalshi_mid": 0.075,
-          "kalshi_volume": 23423.27,
-          "kalshi_oi": 15197.97,
-          "fedwatch_prob": 0.215652,
-          "diff_mid": -0.140652
+          "kalshi_ask": 0.09,
+          "kalshi_last": 0.09,
+          "kalshi_mid": 0.08,
+          "kalshi_volume": 25794.0,
+          "kalshi_oi": 17090.72,
+          "fedwatch_prob": 0.242609,
+          "diff_mid": -0.162609
         },
         {
           "outcome": "Hold",
           "ticker": "KXFEDDECISION-27DEC-H0",
-          "kalshi_bid": 0.91,
-          "kalshi_ask": 0.92,
-          "kalshi_last": 0.91,
-          "kalshi_mid": 0.915,
-          "kalshi_volume": 71103.75,
-          "kalshi_oi": 55152.55,
-          "fedwatch_prob": 0.784348,
-          "diff_mid": 0.130652
+          "kalshi_bid": 0.92,
+          "kalshi_ask": 0.93,
+          "kalshi_last": 0.93,
+          "kalshi_mid": 0.925,
+          "kalshi_volume": 73053.73,
+          "kalshi_oi": 56825.72,
+          "fedwatch_prob": 0.757391,
+          "diff_mid": 0.167609
         },
         {
           "outcome": "Hike 25bps",
           "ticker": "KXFEDDECISION-27DEC-H25",
-          "kalshi_bid": 0.01,
-          "kalshi_ask": 0.03,
-          "kalshi_last": 0.04,
-          "kalshi_mid": 0.02,
-          "kalshi_volume": 46496.16,
-          "kalshi_oi": 16305.0,
+          "kalshi_bid": 0.0,
+          "kalshi_ask": 0.01,
+          "kalshi_last": 0.01,
+          "kalshi_mid": 0.005,
+          "kalshi_volume": 46498.16,
+          "kalshi_oi": 16307.0,
           "fedwatch_prob": 0.0,
-          "diff_mid": 0.02
+          "diff_mid": 0.005
         },
         {
           "outcome": "Hike >25bps",
           "ticker": "KXFEDDECISION-27DEC-H26",
           "kalshi_bid": 0.0,
-          "kalshi_ask": 0.02,
+          "kalshi_ask": 0.01,
           "kalshi_last": 0.01,
-          "kalshi_mid": 0.01,
+          "kalshi_mid": 0.005,
           "kalshi_volume": 80005.2,
           "kalshi_oi": 3186.41,
           "fedwatch_prob": 0.0,
-          "diff_mid": 0.01
+          "diff_mid": 0.005
         }
       ]
     },
@@ -576,7 +576,7 @@
       "meeting_date": "2028-01-26",
       "event_ticker": "KXFEDDECISION-28JAN",
       "zq_contract": "ZQF28.CBT",
-      "zq_price": 95.365,
+      "zq_price": 95.43,
       "fedwatch_ok": true,
       "outcomes": [
         {
@@ -600,44 +600,44 @@
           "kalshi_mid": 0.125,
           "kalshi_volume": 1552.1,
           "kalshi_oi": 587.53,
-          "fedwatch_prob": 0.244348,
-          "diff_mid": -0.119348
+          "fedwatch_prob": 0.277391,
+          "diff_mid": -0.152391
         },
         {
           "outcome": "Hold",
           "ticker": "KXFEDDECISION-28JAN-H0",
-          "kalshi_bid": 0.64,
-          "kalshi_ask": 0.69,
+          "kalshi_bid": 0.63,
+          "kalshi_ask": 0.7,
           "kalshi_last": 0.69,
           "kalshi_mid": 0.665,
           "kalshi_volume": 2630.21,
           "kalshi_oi": 1308.06,
-          "fedwatch_prob": 0.755652,
-          "diff_mid": -0.090652
+          "fedwatch_prob": 0.722609,
+          "diff_mid": -0.057609
         },
         {
           "outcome": "Hike 25bps",
           "ticker": "KXFEDDECISION-28JAN-H25",
-          "kalshi_bid": 0.13,
-          "kalshi_ask": 0.26,
+          "kalshi_bid": 0.14,
+          "kalshi_ask": 0.24,
           "kalshi_last": 0.13,
-          "kalshi_mid": 0.195,
+          "kalshi_mid": 0.19,
           "kalshi_volume": 2727.46,
           "kalshi_oi": 1915.81,
           "fedwatch_prob": 0.0,
-          "diff_mid": 0.195
+          "diff_mid": 0.19
         },
         {
           "outcome": "Hike >25bps",
           "ticker": "KXFEDDECISION-28JAN-H26",
-          "kalshi_bid": 0.03,
-          "kalshi_ask": 0.11,
+          "kalshi_bid": 0.02,
+          "kalshi_ask": 0.1,
           "kalshi_last": 0.08,
-          "kalshi_mid": 0.07,
+          "kalshi_mid": 0.06,
           "kalshi_volume": 3202.65,
           "kalshi_oi": 1572.69,
           "fedwatch_prob": 0.0,
-          "diff_mid": 0.07
+          "diff_mid": 0.06
         }
       ]
     }
